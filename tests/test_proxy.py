@@ -16,7 +16,7 @@ class FakeGateway:
     """Behaves like the measured gateway: can lose replies, can be full, and the service behind it can finish late."""
     def __init__(self):
         self.stored, self.notes, self.issues, self.comments = [], {}, [], []
-        self.script, self.open, self.peak, self.posts, self.read_status, self.work_s, self.resets = [], 0, 0, 0, 200, 0, 0
+        self.script, self.open, self.peak, self.posts, self.read_status, self.work_s, self.resets, self.read_s = [], 0, 0, 0, 200, 0, 0, 0
         self.lock = threading.Lock()
         gw = self
 
@@ -41,7 +41,8 @@ class FakeGateway:
                     if "/notes/" in path:
                         k = path.rsplit("/", 1)[1]
                         if self.command == "PUT": gw.notes[k] = json.loads(raw)["at"]
-                        return self.out(gw.read_status, json.dumps({"at": gw.notes.get(k)}).encode())
+                        at = gw.notes.get(k); time.sleep(gw.read_s)                     # slow answer: what it says is already old
+                        return self.out(gw.read_status, json.dumps({"at": at}).encode())
                     if path.endswith("/comments"):
                         if self.command == "POST": gw.comments.append(json.loads(raw)); return self.out(201, b"{}")
                         return self.out(gw.read_status, json.dumps(gw.comments).encode())
@@ -114,6 +115,9 @@ class Actions(Base):
     def test_after_restore_nothing_is_sent_again(self):
         self.post(); _, port = self.start()
         self.assertEqual(self.post(port=port)[:2], (200, "already_landed")); self.assertEqual(self.gw.posts, 1)
+    def test_receipt_alone_is_enough_long_after_the_intent_expired(self):
+        self.post(); self.gw.notes.clear(); _, port = self.start()
+        self.assertEqual(self.post(port=port)[:2], (200, "already_landed")); self.assertEqual(self.gw.posts, 1)
     def test_restore_while_the_request_is_still_running(self):
         key = P.Proxy.key_for(MSG, {}, "a1"); self.gw.notes[key] = time.time()
         threading.Timer(0.8, self.gw.stored.append, [{"ref": key}]).start()
@@ -122,11 +126,11 @@ class Actions(Base):
         self.gw.read_status = 500
         self.assertEqual(self.post()[:2], (503, "not_sent")); self.assertEqual(self.gw.posts, 0)
     def test_forty_at_once_all_land_once_within_sixteen(self):
-        self.gw.work_s = 0.1; ts = [threading.Thread(target=self.post, kwargs={"aid": f"n{i}"}) for i in range(40)]
+        self.gw.work_s = 0.6; ts = [threading.Thread(target=self.post, kwargs={"aid": f"n{i}"}) for i in range(40)]
         [t.start() for t in ts]; [t.join() for t in ts]
         self.assertEqual(len({r["ref"] for r in self.gw.stored}), 40); self.assertEqual(len(self.gw.stored), 40); self.assertLessEqual(self.gw.peak, 16)
     def test_same_action_in_parallel_lands_once(self):
-        ts = [threading.Thread(target=self.post) for _ in range(6)]; [t.start() for t in ts]; [t.join() for t in ts]
+        self.gw.read_s = self.gw.work_s = 0.2; ts = [threading.Thread(target=self.post) for _ in range(6)]; [t.start() for t in ts]; [t.join() for t in ts]
         self.assertEqual(len(self.gw.stored), 1)
     def test_action_id_separates_equal_payloads_and_content_is_the_default(self):
         self.post(aid="x"); self.post(aid="y"); self.assertEqual(len(self.gw.stored), 2)
