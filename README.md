@@ -43,6 +43,8 @@ It answers at once, then files one GitHub issue per promise in the background, w
 
 It reaches GitHub through a Sprites connector. No token is on the Sprite.
 
+![The agent's page: four promises, one marked "Already there, not sent again", and the log of every connector call, including one 502 after an 11.2 second sleep](docs/page.png)
+
 ## What the proxy does
 
 The agent calls `http://127.0.0.1:8502/v1/gateway/...` instead of `http://sprite.internal/v1/gateway/...`. The rest of the path is the same.
@@ -107,6 +109,7 @@ The agent retries twice, one second apart, on any 5xx or broken connection.
 - One of the 20 GitHub trials without the proxy slept too late and stored a single issue. It is counted as it happened.
 - The suspends in the GitHub trials are timed on purpose. The numbers say what happens when a Sprite sleeps inside a request, not how often your Sprite will.
 - "Sends once" covers creating GitHub issues and a simple message API. Each other service needs a small adapter that can find its own receipt. Any other write is passed on, logged and never repeated by the proxy.
+- If a promise cannot be filed after three tries, the page says "Not confirmed". It is tried again when the agent restarts or when you tell it again, not on a timer.
 - A process can skip the proxy and call the gateway directly. Connector access is granted to the whole Sprite.
 - Checking costs three extra GitHub calls, about one second for each issue.
 - The receipt search reads the newest 1,000 issues. Past that it refuses to send.
