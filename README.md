@@ -4,6 +4,8 @@
 
 A small personal agent on a [Fly.io Sprite](https://fly.io/sprites/) that files your promises as GitHub issues, and a local proxy that checks whether an issue is already there before it sends one again. Built for Fly.io Hack-mas 2026.
 
+**[Watch the demo video on X](https://x.com/callmeaoyama/status/2139055043215237121)** (1:50)
+
 When a Sprite falls asleep while a connector request is open, the service still finishes the work, but the agent wakes up to `502 bridge_error: Socket not connected`. An agent that retries then does the same thing twice. We measured how often, and fixed it.
 
 ## The numbers
