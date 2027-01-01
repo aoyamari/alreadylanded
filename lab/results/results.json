@@ -1,6 +1,36 @@
 {
- "run": "r1",
+ "run": "r2",
  "scenarios": {
+  "github": {
+   "direct": {
+    "trials": 20,
+    "actions_asked": 20,
+    "actions_at_service": 39,
+    "duplicates": 19,
+    "lost": 0,
+    "exactly_once": 1,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 19,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   },
+   "proxy": {
+    "trials": 20,
+    "actions_asked": 20,
+    "actions_at_service": 20,
+    "duplicates": 0,
+    "lost": 0,
+    "exactly_once": 20,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 16,
+    "proxy_skipped_resend": 0
+   }
+  },
   "idle": {
    "proxy": {
     "trials": 20,
@@ -29,6 +59,36 @@
     "agent_saw_full_502": 0,
     "proxy_recovered": 0,
     "proxy_skipped_resend": 0
+   }
+  },
+  "github_restore": {
+   "direct": {
+    "trials": 5,
+    "actions_asked": 5,
+    "actions_at_service": 10,
+    "duplicates": 5,
+    "lost": 0,
+    "exactly_once": 0,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   },
+   "proxy": {
+    "trials": 5,
+    "actions_asked": 5,
+    "actions_at_service": 5,
+    "duplicates": 0,
+    "lost": 0,
+    "exactly_once": 5,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 5
    }
   },
   "forced": {
@@ -124,6 +184,12 @@
  },
  "false_502": {
   "by_scenario": {
+   "github": {
+    "first_try_502": 19,
+    "already_stored_when_502_arrived": 19,
+    "stored_after_502": 0,
+    "never_stored": 0
+   },
    "idle": {
     "first_try_502": 20,
     "already_stored_when_502_arrived": 20,
@@ -139,323 +205,475 @@
   },
   "rows": [
    {
-    "action": "r1-idle-direct-00",
-    "scenario": "idle",
-    "sent": 1798783322.06,
-    "stored": 1798783343.61,
-    "agent_got_502": 1798783347.8,
+    "action": "r2-github-direct-00",
+    "scenario": "github",
+    "sent": 1798785517.4,
+    "stored": 1798785517,
+    "agent_got_502": 1798785525.5,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-01",
-    "scenario": "idle",
-    "sent": 1798783369.4,
-    "stored": 1798783389.43,
-    "agent_got_502": 1798783394.9,
+    "action": "r2-github-direct-01",
+    "scenario": "github",
+    "sent": 1798785538.09,
+    "stored": 1798785538,
+    "agent_got_502": 1798785546.3,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-02",
-    "scenario": "idle",
-    "sent": 1798783416.84,
-    "stored": 1798783436.87,
-    "agent_got_502": 1798783442.3,
+    "action": "r2-github-direct-02",
+    "scenario": "github",
+    "sent": 1798785559.32,
+    "stored": 1798785559,
+    "agent_got_502": 1798785567.4,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-03",
-    "scenario": "idle",
-    "sent": 1798783463.74,
-    "stored": 1798783483.77,
-    "agent_got_502": 1798783489.2,
+    "action": "r2-github-direct-03",
+    "scenario": "github",
+    "sent": 1798785580.8,
+    "stored": 1798785581,
+    "agent_got_502": 1798785589.1,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-04",
-    "scenario": "idle",
-    "sent": 1798783510.65,
-    "stored": 1798783530.68,
-    "agent_got_502": 1798783536.1,
+    "action": "r2-github-direct-04",
+    "scenario": "github",
+    "sent": 1798785602.23,
+    "stored": 1798785602,
+    "agent_got_502": 1798785610.5,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-05",
-    "scenario": "idle",
-    "sent": 1798783557.51,
-    "stored": 1798783577.54,
-    "agent_got_502": 1798783583.0,
+    "action": "r2-github-direct-05",
+    "scenario": "github",
+    "sent": 1798785623.61,
+    "stored": 1798785623,
+    "agent_got_502": 1798785631.9,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-06",
-    "scenario": "idle",
-    "sent": 1798783604.69,
-    "stored": 1798783624.73,
-    "agent_got_502": 1798783630.1,
+    "action": "r2-github-direct-06",
+    "scenario": "github",
+    "sent": 1798785645.19,
+    "stored": 1798785645,
+    "agent_got_502": 1798785653.7,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-07",
-    "scenario": "idle",
-    "sent": 1798783651.68,
-    "stored": 1798783671.71,
-    "agent_got_502": 1798783677.1,
+    "action": "r2-github-direct-07",
+    "scenario": "github",
+    "sent": 1798785674.49,
+    "stored": 1798785674,
+    "agent_got_502": 1798785682.9,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-08",
-    "scenario": "idle",
-    "sent": 1798783698.68,
-    "stored": 1798783718.71,
-    "agent_got_502": 1798783724.1,
+    "action": "r2-github-direct-08",
+    "scenario": "github",
+    "sent": 1798785696.54,
+    "stored": 1798785696,
+    "agent_got_502": 1798785704.6,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-09",
-    "scenario": "idle",
-    "sent": 1798783745.77,
-    "stored": 1798783765.8,
-    "agent_got_502": 1798783771.2,
+    "action": "r2-github-direct-09",
+    "scenario": "github",
+    "sent": 1798785718.54,
+    "stored": 1798785718,
+    "agent_got_502": 1798785726.7,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-10",
-    "scenario": "idle",
-    "sent": 1798783792.86,
-    "stored": 1798783812.9,
-    "agent_got_502": 1798783818.4,
+    "action": "r2-github-direct-10",
+    "scenario": "github",
+    "sent": 1798785739.47,
+    "stored": 1798785739,
+    "agent_got_502": 1798785747.5,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-11",
-    "scenario": "idle",
-    "sent": 1798783839.95,
-    "stored": 1798783859.99,
-    "agent_got_502": 1798783865.4,
+    "action": "r2-github-direct-11",
+    "scenario": "github",
+    "sent": 1798785760.86,
+    "stored": 1798785761,
+    "agent_got_502": 1798785769.1,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-12",
-    "scenario": "idle",
-    "sent": 1798783886.95,
-    "stored": 1798783906.99,
-    "agent_got_502": 1798783912.5,
+    "action": "r2-github-direct-12",
+    "scenario": "github",
+    "sent": 1798785782.24,
+    "stored": 1798785782,
+    "agent_got_502": 1798785790.2,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-13",
-    "scenario": "idle",
-    "sent": 1798783934.09,
-    "stored": 1798783954.14,
-    "agent_got_502": 1798783959.6,
+    "action": "r2-github-direct-14",
+    "scenario": "github",
+    "sent": 1798785824.02,
+    "stored": 1798785824,
+    "agent_got_502": 1798785832.2,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-14",
-    "scenario": "idle",
-    "sent": 1798783981.01,
-    "stored": 1798784001.04,
-    "agent_got_502": 1798784006.5,
+    "action": "r2-github-direct-15",
+    "scenario": "github",
+    "sent": 1798785845.74,
+    "stored": 1798785845,
+    "agent_got_502": 1798785854.0,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-15",
-    "scenario": "idle",
-    "sent": 1798784027.95,
-    "stored": 1798784047.99,
-    "agent_got_502": 1798784053.4,
+    "action": "r2-github-direct-16",
+    "scenario": "github",
+    "sent": 1798785867.17,
+    "stored": 1798785867,
+    "agent_got_502": 1798785875.4,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-16",
-    "scenario": "idle",
-    "sent": 1798784074.92,
-    "stored": 1798784094.97,
-    "agent_got_502": 1798784100.4,
+    "action": "r2-github-direct-17",
+    "scenario": "github",
+    "sent": 1798785888.32,
+    "stored": 1798785888,
+    "agent_got_502": 1798785896.3,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-17",
-    "scenario": "idle",
-    "sent": 1798784121.92,
-    "stored": 1798784141.96,
-    "agent_got_502": 1798784147.4,
+    "action": "r2-github-direct-18",
+    "scenario": "github",
+    "sent": 1798785909.31,
+    "stored": 1798785909,
+    "agent_got_502": 1798785917.4,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-18",
-    "scenario": "idle",
-    "sent": 1798784168.96,
-    "stored": 1798784189.04,
-    "agent_got_502": 1798784195.2,
+    "action": "r2-github-direct-19",
+    "scenario": "github",
+    "sent": 1798785930.24,
+    "stored": 1798785930,
+    "agent_got_502": 1798785938.3,
     "stored_before_502": true
    },
    {
-    "action": "r1-idle-direct-19",
+    "action": "r2-idle-direct-00",
     "scenario": "idle",
-    "sent": 1798784216.77,
-    "stored": 1798784236.81,
-    "agent_got_502": 1798784242.2,
+    "sent": 1798786030.1,
+    "stored": 1798786050.16,
+    "agent_got_502": 1798786055.5,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-00",
+    "action": "r2-idle-direct-01",
+    "scenario": "idle",
+    "sent": 1798786077.22,
+    "stored": 1798786097.26,
+    "agent_got_502": 1798786102.7,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-02",
+    "scenario": "idle",
+    "sent": 1798786124.82,
+    "stored": 1798786144.85,
+    "agent_got_502": 1798786150.6,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-03",
+    "scenario": "idle",
+    "sent": 1798786172.79,
+    "stored": 1798786192.83,
+    "agent_got_502": 1798786198.5,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-04",
+    "scenario": "idle",
+    "sent": 1798786220.28,
+    "stored": 1798786240.32,
+    "agent_got_502": 1798786245.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-05",
+    "scenario": "idle",
+    "sent": 1798786267.28,
+    "stored": 1798786287.32,
+    "agent_got_502": 1798786293.7,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-06",
+    "scenario": "idle",
+    "sent": 1798786315.42,
+    "stored": 1798786335.46,
+    "agent_got_502": 1798786340.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-07",
+    "scenario": "idle",
+    "sent": 1798786362.32,
+    "stored": 1798786382.36,
+    "agent_got_502": 1798786387.7,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-08",
+    "scenario": "idle",
+    "sent": 1798786409.3,
+    "stored": 1798786429.33,
+    "agent_got_502": 1798786434.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-09",
+    "scenario": "idle",
+    "sent": 1798786456.35,
+    "stored": 1798786476.39,
+    "agent_got_502": 1798786481.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-10",
+    "scenario": "idle",
+    "sent": 1798786503.4,
+    "stored": 1798786523.44,
+    "agent_got_502": 1798786528.9,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-11",
+    "scenario": "idle",
+    "sent": 1798786550.46,
+    "stored": 1798786570.5,
+    "agent_got_502": 1798786577.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-12",
+    "scenario": "idle",
+    "sent": 1798786598.88,
+    "stored": 1798786618.95,
+    "agent_got_502": 1798786625.0,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-13",
+    "scenario": "idle",
+    "sent": 1798786646.34,
+    "stored": 1798786666.38,
+    "agent_got_502": 1798786671.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-14",
+    "scenario": "idle",
+    "sent": 1798786693.43,
+    "stored": 1798786713.47,
+    "agent_got_502": 1798786718.7,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-15",
+    "scenario": "idle",
+    "sent": 1798786740.47,
+    "stored": 1798786760.52,
+    "agent_got_502": 1798786766.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-16",
+    "scenario": "idle",
+    "sent": 1798786787.63,
+    "stored": 1798786807.68,
+    "agent_got_502": 1798786813.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-17",
+    "scenario": "idle",
+    "sent": 1798786834.64,
+    "stored": 1798786854.68,
+    "agent_got_502": 1798786860.3,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-18",
+    "scenario": "idle",
+    "sent": 1798786881.85,
+    "stored": 1798786901.9,
+    "agent_got_502": 1798786907.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-idle-direct-19",
+    "scenario": "idle",
+    "sent": 1798786929.0,
+    "stored": 1798786949.06,
+    "agent_got_502": 1798786954.5,
+    "stored_before_502": true
+   },
+   {
+    "action": "r2-forced-direct-00",
     "scenario": "forced",
-    "sent": 1798784263.91,
-    "stored": 1798784275.95,
-    "agent_got_502": 1798784273.4,
+    "sent": 1798786976.13,
+    "stored": 1798786988.17,
+    "agent_got_502": 1798786985.5,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-01",
+    "action": "r2-forced-direct-01",
     "scenario": "forced",
-    "sent": 1798784286.97,
-    "stored": 1798784299.01,
-    "agent_got_502": 1798784304.4,
+    "sent": 1798786999.28,
+    "stored": 1798787011.32,
+    "agent_got_502": 1798787016.8,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-02",
+    "action": "r2-forced-direct-02",
     "scenario": "forced",
-    "sent": 1798784317.95,
-    "stored": 1798784329.99,
-    "agent_got_502": 1798784327.5,
+    "sent": 1798787030.39,
+    "stored": 1798787042.44,
+    "agent_got_502": 1798787039.9,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-03",
+    "action": "r2-forced-direct-03",
     "scenario": "forced",
-    "sent": 1798784341.08,
-    "stored": 1798784353.13,
-    "agent_got_502": 1798784358.6,
+    "sent": 1798787053.5,
+    "stored": 1798787065.54,
+    "agent_got_502": 1798787071.3,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-04",
+    "action": "r2-forced-direct-04",
     "scenario": "forced",
-    "sent": 1798784372.3,
-    "stored": 1798784384.34,
-    "agent_got_502": 1798784381.9,
+    "sent": 1798787085.02,
+    "stored": 1798787097.06,
+    "agent_got_502": 1798787094.4,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-05",
+    "action": "r2-forced-direct-05",
     "scenario": "forced",
-    "sent": 1798784395.59,
-    "stored": 1798784407.63,
-    "agent_got_502": 1798784413.2,
+    "sent": 1798787108.14,
+    "stored": 1798787120.18,
+    "agent_got_502": 1798787125.7,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-06",
+    "action": "r2-forced-direct-06",
     "scenario": "forced",
-    "sent": 1798784426.62,
-    "stored": 1798784438.66,
-    "agent_got_502": 1798784436.1,
+    "sent": 1798787139.61,
+    "stored": 1798787151.66,
+    "agent_got_502": 1798787149.1,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-07",
+    "action": "r2-forced-direct-07",
     "scenario": "forced",
-    "sent": 1798784449.72,
-    "stored": 1798784461.76,
-    "agent_got_502": 1798784467.6,
+    "sent": 1798787162.77,
+    "stored": 1798787174.84,
+    "agent_got_502": 1798787180.2,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-08",
+    "action": "r2-forced-direct-08",
     "scenario": "forced",
-    "sent": 1798784481.03,
-    "stored": 1798784493.07,
-    "agent_got_502": 1798784490.5,
+    "sent": 1798787193.8,
+    "stored": 1798787205.85,
+    "agent_got_502": 1798787203.5,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-09",
+    "action": "r2-forced-direct-09",
     "scenario": "forced",
-    "sent": 1798784504.25,
-    "stored": 1798784516.3,
-    "agent_got_502": 1798784521.8,
+    "sent": 1798787217.02,
+    "stored": 1798787229.1,
+    "agent_got_502": 1798787234.4,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-10",
+    "action": "r2-forced-direct-10",
     "scenario": "forced",
-    "sent": 1798784535.22,
-    "stored": 1798784547.26,
-    "agent_got_502": 1798784544.7,
+    "sent": 1798787248.04,
+    "stored": 1798787260.08,
+    "agent_got_502": 1798787257.5,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-11",
+    "action": "r2-forced-direct-11",
     "scenario": "forced",
-    "sent": 1798784558.3,
-    "stored": 1798784570.34,
-    "agent_got_502": 1798784575.8,
+    "sent": 1798787271.45,
+    "stored": 1798787283.49,
+    "agent_got_502": 1798787288.9,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-12",
+    "action": "r2-forced-direct-12",
     "scenario": "forced",
-    "sent": 1798784589.59,
-    "stored": 1798784601.64,
-    "agent_got_502": 1798784599.2,
+    "sent": 1798787302.45,
+    "stored": 1798787314.5,
+    "agent_got_502": 1798787311.9,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-13",
+    "action": "r2-forced-direct-13",
     "scenario": "forced",
-    "sent": 1798784612.81,
-    "stored": 1798784624.85,
-    "agent_got_502": 1798784630.4,
+    "sent": 1798787325.45,
+    "stored": 1798787337.5,
+    "agent_got_502": 1798787343.0,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-14",
+    "action": "r2-forced-direct-14",
     "scenario": "forced",
-    "sent": 1798784644.14,
-    "stored": 1798784656.25,
-    "agent_got_502": 1798784653.5,
+    "sent": 1798787356.69,
+    "stored": 1798787368.75,
+    "agent_got_502": 1798787366.0,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-15",
+    "action": "r2-forced-direct-15",
     "scenario": "forced",
-    "sent": 1798784667.37,
-    "stored": 1798784679.42,
-    "agent_got_502": 1798784684.9,
+    "sent": 1798787379.68,
+    "stored": 1798787391.73,
+    "agent_got_502": 1798787397.2,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-16",
+    "action": "r2-forced-direct-16",
     "scenario": "forced",
-    "sent": 1798784698.44,
-    "stored": 1798784710.48,
-    "agent_got_502": 1798784707.9,
+    "sent": 1798787410.77,
+    "stored": 1798787422.82,
+    "agent_got_502": 1798787420.3,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-17",
+    "action": "r2-forced-direct-17",
     "scenario": "forced",
-    "sent": 1798784721.45,
-    "stored": 1798784733.49,
-    "agent_got_502": 1798784739.0,
+    "sent": 1798787433.88,
+    "stored": 1798787445.92,
+    "agent_got_502": 1798787451.4,
     "stored_before_502": true
    },
    {
-    "action": "r1-forced-direct-18",
+    "action": "r2-forced-direct-18",
     "scenario": "forced",
-    "sent": 1798784752.67,
-    "stored": 1798784764.71,
-    "agent_got_502": 1798784762.2,
+    "sent": 1798787465.0,
+    "stored": 1798787477.05,
+    "agent_got_502": 1798787474.6,
     "stored_before_502": false
    },
    {
-    "action": "r1-forced-direct-19",
+    "action": "r2-forced-direct-19",
     "scenario": "forced",
-    "sent": 1798784776.04,
-    "stored": 1798784788.09,
-    "agent_got_502": 1798784793.4,
+    "sent": 1798787488.25,
+    "stored": 1798787500.3,
+    "agent_got_502": 1798787505.7,
     "stored_before_502": true
    }
   ]

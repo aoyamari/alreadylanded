@@ -11,9 +11,17 @@ When a Sprite falls asleep while a connector request is open, the service still 
 Same agent code in both columns. Only the address it talks to changes. Counts come from what the service really stored, not from what the agent believed.
 
 <!-- table:start -->
+| | Asked for | Without the proxy | With the proxy |
+|---|---:|---|---|
+| Real GitHub, Sprite suspended during the request | 20 | 39 stored (19 twice) | **20 stored** |
+| Slow service, Sprite falls asleep by itself | 20 | 40 stored (20 twice) | **20 stored** |
+| Slow service, Sprite suspended by force | 20 | 40 stored (20 twice) | **20 stored** |
+| Real GitHub, Sprite restored after the send | 5 | 10 stored (5 twice) | **5 stored** |
+| Slow service, Sprite restored during or after the send | 10 | 20 stored (10 twice) | **10 stored** |
+| 40 sends at once, three rounds | 120 | 48 stored (72 never) | **120 stored** |
 <!-- table:end -->
 
-Without the proxy, the agent got a 502 on its first try in <!-- n:502 --> sleep trials. In every one of them the service had stored that first request.
+Without the proxy, the agent got a 502 on its first try in 59 sleep trials. The service stored all 59 of those requests, 49 of them before the agent even saw the 502.
 
 ## What happens
 
@@ -21,7 +29,7 @@ Without the proxy, the agent got a 502 on its first try in <!-- n:502 --> sleep 
 2. The service is quiet while it works. A silent open request does not count as activity, so after the idle timeout the Sprite is suspended.
 3. The service finishes. Its answer has nowhere to go.
 4. The Sprite wakes, and the gateway tells the agent 502.
-5. The agent does what most HTTP clients and SDKs do with a 502: it tries again.
+5. The agent does what many API SDKs do with a 502: it tries again.
 
 A restore has the same effect from the other side: the disk goes back, including the note that said "sent", but the message does not come back.
 
@@ -49,6 +57,12 @@ The agent calls `http://127.0.0.1:8502/v1/gateway/...` instead of `http://sprite
 | **Writes it down** | Process ID, command, endpoint, status and duration for every connector call, in `fly sprites logs`. |
 
 The record lives at the service, reached through the same connector. There is no database, and nothing to lose on the Sprite's disk.
+
+## Why not just keep a ledger?
+
+A ledger or a diary tells the agent what it meant to do. That is useful, and other agents do it well. It does not settle the case measured here: the agent wrote down "sending", got a 502, and the service had already finished. The ledger then says "unknown", and somebody has to look.
+
+This proxy does the looking. It asks the service itself whether this exact action is there, and only then decides to send again or to stop. No approval step, and no model in the decision.
 
 ## Run it
 
@@ -90,11 +104,13 @@ The agent retries twice, one second apart, on any 5xx or broken connection.
 
 ## Limits
 
+- One of the 20 GitHub trials without the proxy slept too late and stored a single issue. It is counted as it happened.
 - The suspends in the GitHub trials are timed on purpose. The numbers say what happens when a Sprite sleeps inside a request, not how often your Sprite will.
 - "Sends once" covers creating GitHub issues and a simple message API. Each other service needs a small adapter that can find its own receipt. Any other write is passed on, logged and never repeated by the proxy.
 - A process can skip the proxy and call the gateway directly. Connector access is granted to the whole Sprite.
 - Checking costs three extra GitHub calls, about one second for each issue.
 - The receipt search reads the newest 1,000 issues. Past that it refuses to send.
+- The table was measured with a small test client that shares the agent's sending code. The agent itself was checked by hand on a Sprite: a normal send, a suspend during a send, and a restore, with one issue each time.
 - GitHub was tested through a Custom API connector with a fine-grained token, not through the OAuth connector.
 - Measured on 1 January 2027 on Sprites 2, in `iad`, on the Free plan.
 
