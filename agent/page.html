@@ -13,7 +13,7 @@ li b{font-weight:600}li small{color:var(--mute);margin-left:8px}.tag{font-size:1
 code{font:13px ui-monospace,monospace}
 </style></head><body><main>
 <h1>Said once, filed once</h1><p>Tell me what you promised. Each promise becomes one issue in <code>{{repo}}</code>, even if I fall asleep halfway.</p>
-<form id="f"><textarea id="t" aria-label="What did you promise?" placeholder="Pay the rent by Friday; send Rina the slides tomorrow"></textarea><button>Tell</button></form>
+<form id="f"><textarea id="t" aria-label="What did you promise?" placeholder="Pay the rent by Friday; send Rina the slides tomorrow"></textarea><button>Tell</button></form><p id="m" role="status"></p>
 <h2>Promises</h2><ul id="p"></ul>
 <h2>Every connector call, and the process behind it</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Process</th><th>Why</th><th>Endpoint</th><th>Status</th><th>ms</th><th>Slept</th><th>Verdict</th></tr></thead><tbody id="c"></tbody></table></div>
 </main><script>
@@ -23,6 +23,7 @@ function tag(p){const t=p.tries.at(-1),o=t&&t.outcome;if(p.filed)return o&&o.sta
 async function load(){let s;try{s=await(await fetch("state")).json()}catch{return}
 $("p").replaceChildren(...(s.promises.length?s.promises.map(p=>{const li=el("li"),d=el("div"),[w,c]=tag(p);d.append(el("b",p.what),el("small",p.due?"due "+p.due:"no date"));li.append(d,el("span",w,"tag "+c));return li}):[el("li","Nothing yet.")]))
 $("c").replaceChildren(...s.calls.map(r=>{const tr=el("tr"),bad=r.verdict!="answered";[new Date(r.at*1000).toLocaleTimeString(),(r.pid??"?")+" "+(r.exe||""),r.role,r.method+" "+r.endpoint,r.status??"none",r.ms,r.slept_s?r.slept_s+" s":"",r.reason=="ok"?"ok":r.reason].forEach((v,i)=>tr.append(el("td",v,i==5?"n":i==7?(bad?"bad":"sent"):"")));return tr}))}
-$("f").onsubmit=async e=>{e.preventDefault();const text=$("t").value.trim();if(!text)return;$("t").value="";await fetch("tell",{method:"POST",body:JSON.stringify({text})});load()}
+$("f").onsubmit=async e=>{e.preventDefault();const t=$("t"),text=t.value.trim();if(!text)return;let r;try{r=await fetch("tell",{method:"POST",body:JSON.stringify({text})})}catch{}
+const ok=r&&r.status==202;if(ok&&t.value.trim()==text)t.value="";$("m").textContent=ok?"":r&&r.status==413?"Too long. Your text is still here: tell me in smaller parts.":"Not received. Your text is still here: try again.";load()}
 load();setInterval(load,1500)
 </script></body></html>

@@ -1,6 +1,8 @@
-import contextlib, http.client, io, json, os, subprocess, sys, tempfile, threading, time, unittest
+import contextlib, datetime as dt, http.client, io, json, os, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from agent.outbox import deliver
+from agent.promises import action, by_rules
 from alreadylanded import proxy as P
 from alreadylanded.keepawake import KeepAwake
 from alreadylanded.outcome import classify
@@ -18,7 +20,7 @@ class FakeGateway:
     def __init__(self):
         self.stored, self.notes, self.issues, self.comments = [], {}, [], []
         self.script, self.open, self.peak, self.posts, self.read_status, self.work_s, self.resets, self.read_s = [], 0, 0, 0, 200, 0, 0, 0
-        self.lock = threading.Lock()
+        self.lock, self.raw, self.list_delay, self.posted = threading.Lock(), {}, lambda: 0, None      # raw: a strange answer, per list
         gw = self
 
         class H(BaseHTTPRequestHandler):
@@ -42,6 +44,10 @@ class FakeGateway:
                         for d in (b"one\n", b"two\n"): self.wfile.write(b"%x\r\n%s\r\n" % (len(d), d)); self.wfile.flush(); time.sleep(0.05)
                         if "cut" in self.path: self.close_connection = True; return
                         return self.wfile.write(b"0\r\n\r\n")
+                    if path.endswith("/fixed"):                                            # a fixed length, kept or not
+                        self.send_response(200); self.send_header("Content-Length", "100"); self.end_headers()
+                        self.wfile.write(b"abc" if "cut" in self.path else b"x" * 100); self.close_connection = True; return
+                    if self.command == "GET" and path.rsplit("/", 1)[1] in gw.raw: return self.out(200, gw.raw[path.rsplit("/", 1)[1]])
                     if "/notes/" in path:
                         k = path.rsplit("/", 1)[1]
                         if self.command == "PUT": gw.notes[k] = json.loads(raw)["at"]
@@ -54,9 +60,12 @@ class FakeGateway:
                     if self.command == "GET":
                         q = dict(x.split("=") for x in self.path.split("?")[1].split("&"))
                         rows = [r for r in box if r.get("ref") == q["ref"]] if "ref" in q else box[::-1][(int(q["page"]) - 1) * 100:int(q["page"]) * 100]
+                        time.sleep(gw.list_delay())                                     # the list is read first and arrives later
                         return self.out(gw.read_status, json.dumps(rows).encode())
                     gw.posts += 1; row = json.loads(raw); step = gw.script.pop(0) if gw.script else "ok"
-                    if box is gw.issues: row["number"] = len(box) + 1
+                    if box is gw.issues: row["number"] = max([r["number"] for r in box], default=0) + 1
+                    gw.posted = gw.posted or time.time()
+                    if isinstance(step, float): threading.Timer(step, box.append, [row]).start(); return self.out(502, SLEPT)
                     if step == "twice": box += [row, {**row, "number": row["number"] + 1}]; return self.out(502, SLEPT)
                     if step == "full": return self.out(502, FULL)
                     if step == "lost": return self.out(502, SLEPT)                       # never reached the service
@@ -80,6 +89,10 @@ def lease():
         if a[0] == "--release": state["until"] = None
         return {"keep_awake_until_ms": state["until"]}
     return state, cli
+
+
+def fill(n, start=1000):
+    return [{"number": start + i, "title": "other", "body": None} for i in range(n)]
 
 
 class Base(unittest.TestCase):
@@ -150,7 +163,7 @@ class GitHub(Base):
         self.assertIn("<!-- alreadylanded:", self.gw.issues[0]["body"]); self.assertEqual(len(self.gw.comments), 1)
         _, port = self.start(); self.assertEqual(self.post(GH, payload={"title": "t", "body": "b"}, port=port)[1], "already_landed")
     def test_receipt_on_a_later_page(self):
-        self.post(GH); self.gw.issues += [{"body": None}] * 150
+        self.post(GH); self.gw.issues += fill(150)
         self.assertEqual(self.post(GH)[1], "already_landed")
 
     # A marker proves nothing by itself: it has to sit in one real issue that says what we send.
@@ -168,7 +181,7 @@ class GitHub(Base):
     def test_same_action_id_with_other_content_is_unknown(self):
         self.post(GH, payload={"title": "Study C#", "body": "b"}); self.check("unknown", 1)
     def test_two_issues_with_the_receipt_are_unknown_even_pages_apart(self):
-        self.gw.issues = [self.issue(7), *[{"body": None}] * 150, self.issue(200)]; self.check("unknown", 0)
+        self.gw.issues = [self.issue(7), *fill(150), self.issue(200)]; self.check("unknown", 0)
     def test_two_copies_seen_after_a_502_are_unknown_and_nothing_more_is_sent(self):
         self.gw.script = ["twice"]; self.check("unknown", 1)
     def test_pull_request_is_not_a_receipt(self):
@@ -181,6 +194,62 @@ class GitHub(Base):
         rec = GitHubIssue({"base": "/g", "repo": "me/box"}, call, {})
         self.assertEqual(rec.find(P.Proxy.key_for(GH, {}, "a1"), self.issue())["number"], 7); self.assertEqual(len(pages), 2)
         with self.assertRaises(Conflict): rec.find(P.Proxy.key_for(GH, {}, "a1"), self.issue(title="x"))
+
+
+    def test_a_search_that_stops_at_page_ten_proves_nothing(self):
+        for total, at, outcome, status in ((999, [], "sent", 201), (999, [999], "already_landed", 200), (999, [1, 999], "unknown", 503), (1000, [], "not_sent", 503),
+                                           (1000, [1000], "unknown", 503), (1001, [1001], "not_sent", 503), (1001, [1], "unknown", 503), (1001, [1, 1001], "unknown", 503)):
+            with self.subTest(total=total, at=at):
+                rows = fill(total)                          # newest first is position 1, so the list is filled from the other end
+                for p in at: rows[-p] = self.issue(rows[-p]["number"])
+                for r in rows[300:310]: r.setdefault("pull_request", {}) if r["title"] == "other" else None      # these take up room too
+                self.gw.issues, self.gw.posts = rows, 0; self.check(outcome, int(outcome == "sent"), status)
+    def test_an_answer_of_the_wrong_shape_is_unreadable_and_nothing_is_sent(self):
+        odd = [b"{}", b"[{}]", b"[", b"", b"null", b"[null]", b'["x"]', b'{"message":"no"}', b'[{"number":7,"body":5}]', b"\xff", b"[" * 5000]
+        key = P.Proxy.key_for(GH, {}, "a1"); said = json.dumps({"key": key, "at": "soon"})
+        notes = [json.dumps([{"body": b}]).encode() for b in (said, said.replace('"soon"', "NaN"), said.replace('"soon"', "1e400"), said + "x")]
+        for where, answers in (("issues", odd + [b'[{"number":"7","body":null}]']), ("comments", odd + notes)):
+            for raw in answers:
+                with self.subTest(where=where, raw=raw[:60]): self.gw.raw = {where: raw}; self.check("not_sent", 0)
+        self.gw.raw = {"comments": b'[{"body": null}, {"body": "hello"}]'}; self.check("sent", 1, 201)
+    def test_an_odd_list_after_a_502_is_unknown_and_nothing_more_is_sent(self):
+        self.gw.script = [5.0]; threading.Timer(0.5, self.gw.raw.update, [{"issues": b"{}"}]).start(); self.check("unknown", 1)
+    def test_other_clients_still_get_an_exact_title_check(self):
+        self.gw.issues = [self.issue(title="STUDY C++")]; self.check("unknown", 0)
+
+
+class Deadlines(Base):
+    """"Not there" lets the proxy send again. It has to come from a search that began after the service had its full time."""
+    def file(self, text, port=None):
+        """One promise through the agent's own code, with an empty memory: what is left after a restore."""
+        with tempfile.TemporaryDirectory() as home:
+            ok = deliver(f"http://127.0.0.1:{port or self.port}", GH, action(by_rules(text, dt.date(2027, 1, 1))[0]), home, wait_s=0.05)
+            return ok, [json.loads(l)["outcome"] for l in open(os.path.join(home, "agent.log"))]
+    def test_issue_seen_at_14_5_s_while_a_slow_search_is_running(self):
+        self.p.config, self.p.poll_s, self.gw.script = {"github_issue": {"ledger_issue": 1}}, 2.0, [14.5]                 # the real settings
+        self.gw.list_delay = lambda: 1.2 if self.gw.posted and 13.5 < time.time() - self.gw.posted < 14.5 else 0
+        self.assertEqual(self.file("Pay the rent by Friday"), (True, ["landed_despite_502"])); self.assertEqual((len(self.gw.issues), self.gw.posts), (1, 1))
+    def test_the_time_starts_when_the_request_is_out_not_when_it_queued(self):
+        self.gw.script = ["full"] * 4 + [1.0]                # 3.75 s of waiting for a place, then a 502, then the issue one second later
+        self.assertEqual(self.post(GH)[1], "landed_despite_502"); time.sleep(0.3); self.assertEqual((len(self.gw.issues), self.gw.posts), (1, 5))
+    def test_note_that_runs_out_during_the_first_search(self):
+        key = P.Proxy.key_for(GH, {}, "a1"); self.gw.comments = [{"body": json.dumps({"key": key, "at": time.time() - 1.2})}]
+        delays = [1.5]; self.gw.list_delay = lambda: delays.pop() if delays else 0
+        threading.Timer(0.4, self.gw.issues.append, [{"number": 5, "title": None, "body": f"<!-- alreadylanded:{key} -->"}]).start()
+        self.assertEqual(self.post(GH)[1], "already_landed"); self.assertEqual(self.gw.posts, 0)
+    def test_note_from_the_future_means_just_now_and_no_longer(self):
+        for path, aid in ((GH, "a1"), (MSG, "a2")):
+            key, at = P.Proxy.key_for(path, {}, aid), time.time() + 3600; self.gw.comments, self.gw.notes[key] = [{"body": json.dumps({"key": key, "at": at})}], at
+            t, n = time.time(), self.gw.posts; self.assertEqual(self.post(path, aid=aid)[1], "sent"); self.assertEqual(self.gw.posts, n + 1)
+            self.assertTrue(1.9 < time.time() - t < 6, time.time() - t)
+    def test_same_promise_in_other_words_is_found_after_a_restore(self):
+        self.assertEqual(self.file("Pay the rent by Friday"), (True, ["sent"]))
+        for text in ("PAY THE RENT by Friday", "Pay the  rent by Friday", "Pay the rent by Friday?", "Pay the rent? by Friday", "'Pay the rent' by Friday", "\u201cpay the rent.\u201d by Friday"):
+            with self.subTest(text): self.assertEqual(self.file(text, self.start()[1]), (True, ["already_landed"]))
+        self.assertEqual(self.gw.posts, 1)
+        for text, outcome in (("Study C++ by Friday", "sent"), ("Study C# by Friday", "sent"), ("I'll  study c++ by Friday.", "already_landed"), ("study c#? by Friday", "already_landed")):
+            with self.subTest(text): self.assertEqual(self.file(text, self.start()[1]), (True, [outcome]))
+        self.assertEqual([i["title"] for i in self.gw.issues], ["Pay the rent (due 2027-01-08)", "Study C++ (due 2027-01-08)", "Study C# (due 2027-01-08)"])
 
 
 class Rest(Base):
@@ -205,7 +274,7 @@ class Rest(Base):
         self.assertEqual(lines, calls); self.assertEqual(lines, printed); self.assertGreater(len(lines), 5)
         for where in (lines, calls, printed, state):
             self.assertNotIn(mark, json.dumps(where)); self.assertNotIn("Authorization", json.dumps(where))
-        self.assertEqual(lines[0]["exe"], os.path.basename(os.path.realpath(sys.executable))); self.assertEqual(lines[1]["error"], "IncompleteRead")
+        self.assertIn(os.path.basename(os.path.realpath(sys.executable)), {r["exe"] for r in lines}); self.assertEqual(lines[1]["error"], "IncompleteRead")
         self.assertEqual({k for r in lines for k in r} & {"cmd", "parent", "uid", "action", "request_id"}, set())
         self.assertEqual({k for r in state["calls"] for k in r}, {"at", "pid", "exe", "role", "method", "endpoint", "status", "ms", "slept_s", "verdict", "reason"})
         self.assertEqual(state["calls"][-1]["endpoint"], "custom_api/messages")
@@ -214,6 +283,13 @@ class Rest(Base):
             c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10); c.request("GET", "/v1/gateway/custom_api/c1/stream" + q); r = c.getresponse()
             if ok: self.assertEqual(r.read(), b"one\ntwo\n")
             else: self.assertRaises(http.client.IncompleteRead, r.read)
+    def test_fixed_length_answer_cut_short_is_not_passed_on_as_complete(self):
+        for q, size, seen in (("", 100, ("answered", "ok")), ("?cut=1", None, ("unknown", "stream_cut"))):
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10); self.addCleanup(c.close)
+            c.request("GET", "/v1/gateway/custom_api/c1/fixed" + q); r = c.getresponse()
+            if size: self.assertEqual(len(r.read()), size)
+            else: self.assertRaises(http.client.IncompleteRead, r.read)
+            time.sleep(0.1); self.assertEqual((self.p.recent[-1]["verdict"], self.p.recent[-1]["reason"]), seen)
     def test_lease_is_taken_first_and_released(self):
         self.post(); self.assertEqual(self.lease["log"][:2], ["status", "--for"]); time.sleep(0.1); self.assertIsNone(self.lease["until"])
     def test_longer_lease_of_someone_else_is_kept(self):

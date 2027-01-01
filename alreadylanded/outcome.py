@@ -14,6 +14,11 @@ def sleep_offset():
     return time.clock_gettime(time.CLOCK_BOOTTIME) - time.clock_gettime(time.CLOCK_MONOTONIC)
 
 
+def boottime():
+    """A clock that never steps and keeps counting while the Sprite sleeps. Deadlines use it, never the wall clock."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
 def classify(status, body=b"", slept_s=0.0):
     """Return (verdict, reason). status is None when the connection broke without an answer."""
     text = body[:400].decode("utf-8", "replace") if body else ""

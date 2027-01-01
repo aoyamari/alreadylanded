@@ -2,7 +2,7 @@
 
 It answers 202 at once and then works with no connection open: exactly when a Sprite goes to sleep.
 """
-import datetime as dt, html, json, os, queue, re, subprocess, threading, urllib.request
+import datetime as dt, html, json, os, queue, re, subprocess, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .outbox import deliver
@@ -12,7 +12,8 @@ HOME = os.environ.get("AGENT_HOME", os.path.expanduser("~/promises"))
 BASE = os.environ.get("AL_BASE", "http://127.0.0.1:8502")
 REPO = os.environ.get("REPO", "")
 MODEL_PATH, MODEL = os.environ.get("MODEL_PATH"), os.environ.get("MODEL", "")
-OUTBOX, WORK, LOCK = os.path.join(HOME, "outbox.jsonl"), queue.Queue(), threading.Lock()
+OUTBOX, WORK, LOCK = os.path.join(HOME, "outbox.jsonl"), queue.Queue(), threading.RLock()
+LIMIT = 20000                                               # bytes in one /tell
 PAGE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html")).read()
 
 
@@ -31,6 +32,50 @@ def rows(name):
     return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
 
 
+def is_promise(r):
+    return (isinstance(r, dict) and isinstance(r.get("id"), str) and isinstance(r.get("what"), str) and "due" in r
+            and isinstance(r.get("payload"), dict))
+
+
+def save(path, data, mode):
+    with open(path, mode) as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def outbox():
+    """Every promise we know of. A line that is not one, such as the half line a crash leaves behind, is moved to
+    outbox.bad.jsonl with its line number. It is not dropped, and it does not keep the others from being filed."""
+    with LOCK:
+        if not os.path.exists(OUTBOX):
+            return []
+        with open(OUTBOX, "rb") as f:
+            data = f.read()
+        good, bad = [], []
+        for n, line in enumerate(data.split(b"\n"), 1):
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except (ValueError, RecursionError):
+                r = None
+            good.append((line, r)) if is_promise(r) else bad.append((n, line))
+        if bad or (data and not data.endswith(b"\n")):      # the next line must not be glued to an unfinished one
+            try:
+                aside = [json.dumps({"at": round(time.time(), 1), "line": n, "raw": line.decode("utf-8", "replace")}) for n, line in bad]
+                if bad:
+                    save(OUTBOX.replace(".jsonl", ".bad.jsonl"), "".join(a + "\n" for a in aside).encode(), "ab")
+                save(OUTBOX + ".new", b"".join(line + b"\n" for line, _ in good), "wb")
+                os.replace(OUTBOX + ".new", OUTBOX)
+                err = None
+            except OSError as e:                            # it stays where it is, and the good lines are still filed
+                err = type(e).__name__
+            for n, line in bad:
+                print(json.dumps({"ev": "outbox_bad_line", "line": n, "bytes": len(line), "moved": err is None, "error": err}), flush=True)
+        return [r for _, r in good]
+
+
 def hear(text):
     today = dt.date.today()
     try:
@@ -40,7 +85,7 @@ def hear(text):
         found = by_rules(text, today)
     acts = [action(p) for p in found]
     with LOCK:
-        known = {r["id"] for r in rows("outbox.jsonl")}
+        known = {r["id"] for r in outbox()}
         with open(OUTBOX, "a") as f:
             for a in acts:
                 if a["id"] not in known:
@@ -83,7 +128,7 @@ def state():
         calls = []
     return {"repo": REPO, "promises": [{**{k: a[k] for k in ("id", "what", "due")}, "filed": a["id"] in done,
             "tries": [{k: t[k] for k in ("try", "status", "s", "outcome")} for t in tries if t["id"] == a["id"]]}
-            for a in rows("outbox.jsonl")][::-1], "calls": [shown(c) for c in calls[::-1] if c.get("ev") == "call"][:60]}
+            for a in outbox()][::-1], "calls": [shown(c) for c in calls[::-1] if c.get("ev") == "call"][:60]}
 
 
 class H(BaseHTTPRequestHandler):
@@ -106,17 +151,27 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/tell":
             return self.reply(404, {"error": "POST /tell"})
-        raw = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)).decode("utf-8", "replace")
-        try:
-            text = json.loads(raw)["text"]
-        except (ValueError, KeyError, TypeError):
-            text = raw
+        size = self.headers.get("Content-Length") or "0"
+        if not size.isdecimal():
+            return self.reply(400, {"error": "bad Content-Length"})
+        if int(size) > LIMIT:
+            self.rfile.read(min(int(size), 1 << 20))        # let the sender finish, or it sees a reset instead of this answer
+            return self.reply(413, {"error": f"too long: {LIMIT} bytes at most"})
+        body = self.rfile.read(int(size))
+        text = body.decode("utf-8", "replace")
+        if text.lstrip().startswith("{"):                   # JSON, or a broken try at it. Anything else is plain text.
+            try:
+                text = json.loads(text)["text"]
+            except (ValueError, KeyError, RecursionError):
+                text = None
+        if len(body) < int(size) or not isinstance(text, str):
+            return self.reply(400, {"error": 'send {"text": "..."} or plain text'})
         self.reply(202, {"heard": [{k: a[k] for k in ("id", "what", "due")} for a in hear(text)]})
 
 
 if __name__ == "__main__":
     os.makedirs(HOME, exist_ok=True)
-    for a in rows("outbox.jsonl"):                          # after a restart or a restore: work through everything we know of
+    for a in outbox():                                      # after a restart or a restore: work through everything we know of
         WORK.put(a)
     threading.Thread(target=worker, daemon=True).start()
     print(json.dumps({"ev": "start", "repo": REPO, "base": BASE}), flush=True)

@@ -8,7 +8,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .keepawake import KeepAwake
-from .outcome import ANSWERED, NOT_SENT, UNKNOWN, classify, sleep_offset
+from .outcome import ANSWERED, NOT_SENT, UNKNOWN, boottime, classify, sleep_offset
 from .records import KINDS, Conflict, Unreadable
 from .whois import caller
 
@@ -42,19 +42,23 @@ class Proxy:
 
     # -- one trip through the gateway ----------------------------------------------------------------------------
     def trip(self, method, path, body, headers, who, role, key=None, sink=None):
-        """Send until the gateway accepts it. Only `gateway_full` is retried here: that request never left."""
+        """Send until the gateway accepts it. Only `gateway_full` is retried here: that request never left.
+
+        The last value returned is when the final try went out, on the boot clock: after any wait for a slot, not before it.
+        """
         backoff, tries = 0.25, 0
         while True:
             tries += 1
             q0 = time.time()
             with self.slots:
                 queued, t0, off0 = time.time() - q0, time.time(), sleep_offset()
-                status, rhead, rbody, err, connected = None, {}, b"", None, False
+                status, rhead, rbody, err, connected, left = None, {}, b"", None, False, boottime()
                 conn = http.client.HTTPConnection(self.gateway, self.port, timeout=self.timeout_s)
                 try:
                     conn.connect()
                     connected = True
                     conn.request(method, path, body=body, headers=headers)
+                    left = boottime()
                     r = conn.getresponse()
                     status, rhead = r.status, {k.lower(): v for k, v in r.getheaders()}
                     if sink and status < 500:
@@ -79,7 +83,7 @@ class Proxy:
                 time.sleep(backoff)
                 backoff = min(backoff * 2, 4)
                 continue
-            return status, rhead, rbody, verdict, reason
+            return status, rhead, rbody, verdict, reason, left
 
     # -- a keyed action: at most one at the service --------------------------------------------------------------
     def keylock(self, key):
@@ -109,22 +113,25 @@ class Proxy:
             for n in range(self.read_tries):                            # reads and notes are harmless to repeat, and for a
                 if n:                                                   # moment after waking the gateway resets connections
                     time.sleep(min(0.2 * 2 ** n, 2))
-                status, _h, rbody, verdict, _r = self.trip(method, p, body, {"Content-Type": "application/json",
+                status, _h, rbody, verdict, _r, _l = self.trip(method, p, body, {"Content-Type": "application/json",
                                                            "User-Agent": "alreadylanded"}, who, role, key)
                 if verdict == ANSWERED:
                     break
             return status, rbody
 
-        rec = cls(groups, call, opts)
+        promise = any(k.lower() == "user-agent" and v == "promise-agent" for k, v in headers.items())
+        rec = cls(groups, call, {**opts, "promise": promise})
         marked = rec.mark(dict(payload), key)
 
         def wait_receipt(until):
-            """Poll until the service shows the action, or until it has had its full time to finish."""
+            """Poll until the service shows the action, or has had its full time to finish. "Not there" counts only from a search
+            that began after that time: an earlier one may have read its page just before the action showed up."""
             while True:
+                began = boottime()
                 found = rec.find(key, marked)
-                if found or time.time() >= until:
+                if found or began >= until:
                     return found
-                time.sleep(min(self.poll_s, max(0.1, until - time.time())))
+                time.sleep(min(self.poll_s, max(0.1, until - boottime())))
 
         def done(outcome, status, body, sends):
             self.log(ev="action", key=key, outcome=outcome, status=status, sends=sends, pid=who.get("pid"), exe=who.get("exe"))
@@ -133,23 +140,25 @@ class Proxy:
         with self.keylock(key):
             sends = 0
             try:
+                began, wall = boottime(), time.time()
                 found = rec.find(key, marked)
                 if not found:
-                    before = rec.intent(key, settle)
-                    if before and time.time() < before + settle:        # sent moments ago, maybe by a life we lost
-                        found = wait_receipt(before + settle)
+                    before = rec.intent(key, settle, wall)
+                    wait = 0 if before is None else min(before + settle - wall, settle)      # a time in the future means "just now"
+                    if wait > 0:                                        # sent moments ago, maybe by a life we lost
+                        found = wait_receipt(began + wait)
                 if found:
                     return done("already_landed", 200, json.dumps(found).encode(), sends)
                 body, status = json.dumps(marked).encode(), None
                 while sends < self.attempts:
                     rec.note(key)
-                    sends, t0 = sends + 1, time.time()
-                    status, _h, rbody, verdict, reason = self.trip("POST", path, body, headers, who, "action", key)
+                    sends += 1
+                    status, _h, rbody, verdict, reason, left = self.trip("POST", path, body, headers, who, "action", key)
                     if verdict == ANSWERED:
                         return done("sent" if status < 400 else "rejected", status, rbody, sends)
                     if verdict == UNKNOWN:
                         self.awake.take()                               # a forced stop also ended our lease
-                        found = wait_receipt(t0 + settle)
+                        found = wait_receipt(left + settle)
                         if found:
                             return done(f"landed_despite_{status or 'no_answer'}", 200, json.dumps(found).encode(), sends)
                 return done("gave_up", 502, json.dumps({"error": "not confirmed", "last_status": status}).encode(), sends)
@@ -196,7 +205,7 @@ def handler(proxy):
                     status, rbody, outcome, key = proxy.act(route, self.path, payload, headers, who, self.headers.get("X-Action-Id"))
                     return self.reply(status, rbody, {"X-Al-Outcome": outcome, "X-Al-Key": key, "X-Al-Awake": str(bool(held)).lower()})
                 sink = self.sink()
-                status, rhead, rbody, verdict, reason = proxy.trip(self.command, self.path, body, headers, who, "agent", sink=sink)
+                status, rhead, rbody, verdict, reason, _left = proxy.trip(self.command, self.path, body, headers, who, "agent", sink=sink)
                 if sink.started:
                     self.close_connection = self.close_connection or verdict == UNKNOWN
                     return None
@@ -215,9 +224,13 @@ def handler(proxy):
                 if not bare:
                     self.send_header("Transfer-Encoding", "chunked")
                 self.end_headers()
+                want, got = r.length, 0                                 # None when the answer has no fixed length
                 while not bare:
                     chunk = r.read1(65536)
+                    got += len(chunk)
                     if not chunk:
+                        if want is not None and got < want:             # cut off: no clean end for the client either
+                            raise http.client.IncompleteRead(b"", want - got)
                         self.wfile.write(b"0\r\n\r\n")
                         break
                     self.wfile.write(b"%x\r\n%s\r\n" % (len(chunk), chunk))
