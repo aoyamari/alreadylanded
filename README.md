@@ -39,6 +39,8 @@ Tell it what you promised, in plain words:
 
 > Pay the rent by Friday; send Rina the slides tomorrow
 
+It reads promises with simple rules: it splits the text and looks for a date. There is no AI model in this path. The code has an option to use one, but that option has not been tested.
+
 It answers at once, then files one GitHub issue per promise in the background, with no connection open. That is exactly when a Sprite goes to sleep. Tell it the same promise again, or restore the Sprite to last week, and there is still one issue.
 
 It reaches GitHub through a Sprites connector. No token is on the Sprite.
@@ -56,7 +58,7 @@ The agent calls `http://127.0.0.1:8502/v1/gateway/...` instead of `http://sprite
 | **Checks before it repeats** | Looks for the receipt before every send and after every unclear answer, and waits until the service has had time to finish. If it cannot read the record, it does not send. |
 | **Tells two 502s apart** | "Stream limit exceeded" never left the Sprite, so it is safe to send again. "Socket not connected" may have landed, so it is checked first. |
 | **Keeps to 16 at once** | The 17th open request is refused by the gateway. The docs say 32. |
-| **Writes it down** | Process ID, command, endpoint, status and duration for every connector call, in `fly sprites logs`. |
+| **Writes it down** | Process ID, command, endpoint, status and duration for every connector call, in `fly sprites logs`. We found no per-call history anywhere else: not in the dashboard, the CLI, the API or the Sprite's own logs. |
 
 The record lives at the service, reached through the same connector. There is no database, and nothing to lose on the Sprite's disk.
 
