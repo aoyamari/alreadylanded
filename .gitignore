@@ -1,0 +1,7 @@
+lab/lab.json
+__pycache__/
+*.pyc
+.env
+*.pem
+*.key
+notes/

@@ -47,7 +47,7 @@ def finish(sprite, ids):
 
 
 def trial(scn, arm, i, run):
-    s, aid, msg = CFG["sprites"][arm], f"{run}-{scn}-{arm}-{i:02d}", CFG["message_path"]
+    s, aid, msg = CFG["github_sprite"] if scn.startswith("github") else CFG["sprites"][arm], f"{run}-{scn}-{arm}-{i:02d}", CFG["message_path"]
     rec = {"run": run, "scenario": scn, "arm": arm, "i": i, "action": aid, "sprite": s, "started": round(time.time(), 1)}
     if scn == "idle":                                   # nobody is connected; the Sprite idles out by itself
         t0 = start(s, arm, msg + "?work_s=20", [aid])
@@ -88,13 +88,17 @@ def trial(scn, arm, i, run):
         rec["action"], rec["actions"] = None, ids
         start(s, arm, msg + "?work_s=4", ids, workers=40)
         rec["agent"] = finish(s, ids)
-    elif scn == "github":                               # the real GitHub answers fast, so the suspend is started just before the send
-        lead = CFG["github_lead_s"][i % len(CFG["github_lead_s"])]
-        rec["lead_s"] = lead
-        cmd = (f"setsid nohup bash -c 'sprite-env suspend --wake-after 6000 >/tmp/suspend.out 2>&1 & sleep {lead}; python3 /home/sprite/al/lab/client.py "
-               f"{BASE[arm]} {CFG['github_path']} {HOME} 1 {aid}' >/tmp/client.out 2>&1 & sleep 0.1")
-        ex(s, cmd)
-        time.sleep(7)
+    elif scn == "github":
+        # The real GitHub stores an issue in about 0.4 s and the Sprite freezes 0.45 s after `suspend` is called, so the call is
+        # timed to put the freeze inside the request. Offsets are seconds from agent start and differ per arm only because the
+        # proxy reads its records before it sends.
+        at = CFG["github_suspend_at_s"][arm] + [-0.05, 0, 0.05][i % 3]
+        rec["suspend_at_s"] = round(at, 2)
+        client = f"python3 /home/sprite/al/lab/client.py {BASE[arm]} {CFG['github_path']} {HOME} 1 {aid}"
+        nap = "sprite-env suspend --wake-after 5000 >/tmp/suspend.out 2>&1"
+        seq = f"{client} & sleep {at:.2f}; {nap}" if at >= 0 else f"{nap} & sleep {-at:.2f}; {client}"
+        ex(s, f"setsid nohup bash -c '{seq}' >/tmp/client.out 2>&1 & sleep 0.05")
+        time.sleep(8)
         rec["agent"] = finish(s, [aid])
     rec["ended"] = round(time.time(), 1)
     return rec

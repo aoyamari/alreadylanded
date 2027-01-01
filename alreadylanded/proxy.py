@@ -228,6 +228,11 @@ def handler(proxy):
     return H
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 128             # the default of 5 resets local callers when many arrive at once
+
+
 def main():
     a = argparse.ArgumentParser(prog="alreadylanded")
     a.add_argument("--port", type=int, default=8502)
@@ -235,8 +240,7 @@ def main():
     a.add_argument("--log", default=os.path.expanduser("~/alreadylanded.log"))
     o = a.parse_args()
     config = json.load(open(o.config)) if os.path.exists(o.config) else {}
-    server = ThreadingHTTPServer(("127.0.0.1", o.port), handler(Proxy(config=config, log_path=o.log)))
-    server.daemon_threads = True
+    server = Server(("127.0.0.1", o.port), handler(Proxy(config=config, log_path=o.log)))
     print(json.dumps({"ev": "start", "port": o.port, "config": config}), flush=True)
     server.serve_forever()
 

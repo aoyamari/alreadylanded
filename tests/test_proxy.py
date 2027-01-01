@@ -84,7 +84,7 @@ class Base(unittest.TestCase):
         """A fresh proxy: also what is left after a restore, because nothing is kept on disk."""
         cfg = {"message": {"settle_s": 2}, "github_issue": {"settle_s": 2, "ledger_issue": 1}}
         p = P.Proxy("127.0.0.1", self.gw.port, cfg, KeepAwake(cli=self.cli), None, poll_s=0.1, read_tries=5)
-        s = ThreadingHTTPServer(("127.0.0.1", 0), P.handler(p)); s.daemon_threads = True
+        s = P.Server(("127.0.0.1", 0), P.handler(p))
         threading.Thread(target=s.serve_forever, daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown)
         return p, s.server_address[1]
     def post(self, path=MSG, aid="a1", payload=None, port=None):

@@ -1,0 +1,491 @@
+{
+ "run": "r1",
+ "scenarios": {
+  "idle": {
+   "proxy": {
+    "trials": 20,
+    "actions_asked": 20,
+    "actions_at_service": 20,
+    "duplicates": 0,
+    "lost": 0,
+    "exactly_once": 20,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   },
+   "direct": {
+    "trials": 20,
+    "actions_asked": 20,
+    "actions_at_service": 40,
+    "duplicates": 20,
+    "lost": 0,
+    "exactly_once": 0,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 20,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   }
+  },
+  "forced": {
+   "proxy": {
+    "trials": 20,
+    "actions_asked": 20,
+    "actions_at_service": 20,
+    "duplicates": 0,
+    "lost": 0,
+    "exactly_once": 20,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 20,
+    "proxy_skipped_resend": 0
+   },
+   "direct": {
+    "trials": 20,
+    "actions_asked": 20,
+    "actions_at_service": 40,
+    "duplicates": 20,
+    "lost": 0,
+    "exactly_once": 0,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 20,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   }
+  },
+  "restore": {
+   "proxy": {
+    "trials": 10,
+    "actions_asked": 10,
+    "actions_at_service": 10,
+    "duplicates": 0,
+    "lost": 0,
+    "exactly_once": 10,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 10
+   },
+   "direct": {
+    "trials": 10,
+    "actions_asked": 10,
+    "actions_at_service": 20,
+    "duplicates": 10,
+    "lost": 0,
+    "exactly_once": 0,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   }
+  },
+  "burst": {
+   "proxy": {
+    "trials": 3,
+    "actions_asked": 120,
+    "actions_at_service": 120,
+    "duplicates": 0,
+    "lost": 0,
+    "exactly_once": 120,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 0,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   },
+   "direct": {
+    "trials": 3,
+    "actions_asked": 120,
+    "actions_at_service": 48,
+    "duplicates": 0,
+    "lost": 72,
+    "exactly_once": 48,
+    "agent_thinks_done_but_lost": 0,
+    "agent_thinks_failed_but_landed": 0,
+    "agent_saw_sleep_502": 0,
+    "agent_saw_full_502": 72,
+    "proxy_recovered": 0,
+    "proxy_skipped_resend": 0
+   }
+  }
+ },
+ "false_502": {
+  "first_try_502_while_service_stored_it": 40,
+  "already_stored_when_the_502_arrived": 30,
+  "rows": [
+   {
+    "action": "r1-idle-direct-00",
+    "scenario": "idle",
+    "sent": 1798783322.06,
+    "service_received": 1798783323.61,
+    "service_stored": 1798783343.61,
+    "agent_got_502_at": 1798783347.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-01",
+    "scenario": "idle",
+    "sent": 1798783369.4,
+    "service_received": 1798783369.43,
+    "service_stored": 1798783389.43,
+    "agent_got_502_at": 1798783394.9,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-02",
+    "scenario": "idle",
+    "sent": 1798783416.84,
+    "service_received": 1798783416.87,
+    "service_stored": 1798783436.87,
+    "agent_got_502_at": 1798783442.3,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-03",
+    "scenario": "idle",
+    "sent": 1798783463.74,
+    "service_received": 1798783463.77,
+    "service_stored": 1798783483.77,
+    "agent_got_502_at": 1798783489.2,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-04",
+    "scenario": "idle",
+    "sent": 1798783510.65,
+    "service_received": 1798783510.68,
+    "service_stored": 1798783530.68,
+    "agent_got_502_at": 1798783536.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-05",
+    "scenario": "idle",
+    "sent": 1798783557.51,
+    "service_received": 1798783557.54,
+    "service_stored": 1798783577.54,
+    "agent_got_502_at": 1798783583.0,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-06",
+    "scenario": "idle",
+    "sent": 1798783604.69,
+    "service_received": 1798783604.73,
+    "service_stored": 1798783624.73,
+    "agent_got_502_at": 1798783630.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-07",
+    "scenario": "idle",
+    "sent": 1798783651.68,
+    "service_received": 1798783651.71,
+    "service_stored": 1798783671.71,
+    "agent_got_502_at": 1798783677.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-08",
+    "scenario": "idle",
+    "sent": 1798783698.68,
+    "service_received": 1798783698.71,
+    "service_stored": 1798783718.71,
+    "agent_got_502_at": 1798783724.1,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-09",
+    "scenario": "idle",
+    "sent": 1798783745.77,
+    "service_received": 1798783745.8,
+    "service_stored": 1798783765.8,
+    "agent_got_502_at": 1798783771.2,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-10",
+    "scenario": "idle",
+    "sent": 1798783792.86,
+    "service_received": 1798783792.9,
+    "service_stored": 1798783812.9,
+    "agent_got_502_at": 1798783818.4,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-11",
+    "scenario": "idle",
+    "sent": 1798783839.95,
+    "service_received": 1798783839.99,
+    "service_stored": 1798783859.99,
+    "agent_got_502_at": 1798783865.4,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-12",
+    "scenario": "idle",
+    "sent": 1798783886.95,
+    "service_received": 1798783886.99,
+    "service_stored": 1798783906.99,
+    "agent_got_502_at": 1798783912.5,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-13",
+    "scenario": "idle",
+    "sent": 1798783934.09,
+    "service_received": 1798783934.14,
+    "service_stored": 1798783954.14,
+    "agent_got_502_at": 1798783959.6,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-14",
+    "scenario": "idle",
+    "sent": 1798783981.01,
+    "service_received": 1798783981.04,
+    "service_stored": 1798784001.04,
+    "agent_got_502_at": 1798784006.5,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-15",
+    "scenario": "idle",
+    "sent": 1798784027.95,
+    "service_received": 1798784027.99,
+    "service_stored": 1798784047.99,
+    "agent_got_502_at": 1798784053.4,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-16",
+    "scenario": "idle",
+    "sent": 1798784074.92,
+    "service_received": 1798784074.97,
+    "service_stored": 1798784094.97,
+    "agent_got_502_at": 1798784100.4,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-17",
+    "scenario": "idle",
+    "sent": 1798784121.92,
+    "service_received": 1798784121.96,
+    "service_stored": 1798784141.96,
+    "agent_got_502_at": 1798784147.4,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-18",
+    "scenario": "idle",
+    "sent": 1798784168.96,
+    "service_received": 1798784169.04,
+    "service_stored": 1798784189.04,
+    "agent_got_502_at": 1798784195.2,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-idle-direct-19",
+    "scenario": "idle",
+    "sent": 1798784216.77,
+    "service_received": 1798784216.81,
+    "service_stored": 1798784236.81,
+    "agent_got_502_at": 1798784242.2,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-00",
+    "scenario": "forced",
+    "sent": 1798784263.91,
+    "service_received": 1798784263.95,
+    "service_stored": 1798784275.95,
+    "agent_got_502_at": 1798784273.4,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-01",
+    "scenario": "forced",
+    "sent": 1798784286.97,
+    "service_received": 1798784287.01,
+    "service_stored": 1798784299.01,
+    "agent_got_502_at": 1798784304.4,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-02",
+    "scenario": "forced",
+    "sent": 1798784317.95,
+    "service_received": 1798784317.99,
+    "service_stored": 1798784329.99,
+    "agent_got_502_at": 1798784327.5,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-03",
+    "scenario": "forced",
+    "sent": 1798784341.08,
+    "service_received": 1798784341.13,
+    "service_stored": 1798784353.13,
+    "agent_got_502_at": 1798784358.6,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-04",
+    "scenario": "forced",
+    "sent": 1798784372.3,
+    "service_received": 1798784372.34,
+    "service_stored": 1798784384.34,
+    "agent_got_502_at": 1798784381.9,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-05",
+    "scenario": "forced",
+    "sent": 1798784395.59,
+    "service_received": 1798784395.63,
+    "service_stored": 1798784407.63,
+    "agent_got_502_at": 1798784413.2,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-06",
+    "scenario": "forced",
+    "sent": 1798784426.62,
+    "service_received": 1798784426.66,
+    "service_stored": 1798784438.66,
+    "agent_got_502_at": 1798784436.1,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-07",
+    "scenario": "forced",
+    "sent": 1798784449.72,
+    "service_received": 1798784449.76,
+    "service_stored": 1798784461.76,
+    "agent_got_502_at": 1798784467.6,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-08",
+    "scenario": "forced",
+    "sent": 1798784481.03,
+    "service_received": 1798784481.07,
+    "service_stored": 1798784493.07,
+    "agent_got_502_at": 1798784490.5,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-09",
+    "scenario": "forced",
+    "sent": 1798784504.25,
+    "service_received": 1798784504.3,
+    "service_stored": 1798784516.3,
+    "agent_got_502_at": 1798784521.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-10",
+    "scenario": "forced",
+    "sent": 1798784535.22,
+    "service_received": 1798784535.26,
+    "service_stored": 1798784547.26,
+    "agent_got_502_at": 1798784544.7,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-11",
+    "scenario": "forced",
+    "sent": 1798784558.3,
+    "service_received": 1798784558.34,
+    "service_stored": 1798784570.34,
+    "agent_got_502_at": 1798784575.8,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-12",
+    "scenario": "forced",
+    "sent": 1798784589.59,
+    "service_received": 1798784589.64,
+    "service_stored": 1798784601.64,
+    "agent_got_502_at": 1798784599.2,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-13",
+    "scenario": "forced",
+    "sent": 1798784612.81,
+    "service_received": 1798784612.85,
+    "service_stored": 1798784624.85,
+    "agent_got_502_at": 1798784630.4,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-14",
+    "scenario": "forced",
+    "sent": 1798784644.14,
+    "service_received": 1798784644.25,
+    "service_stored": 1798784656.25,
+    "agent_got_502_at": 1798784653.5,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-15",
+    "scenario": "forced",
+    "sent": 1798784667.37,
+    "service_received": 1798784667.42,
+    "service_stored": 1798784679.42,
+    "agent_got_502_at": 1798784684.9,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-16",
+    "scenario": "forced",
+    "sent": 1798784698.44,
+    "service_received": 1798784698.48,
+    "service_stored": 1798784710.48,
+    "agent_got_502_at": 1798784707.9,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-17",
+    "scenario": "forced",
+    "sent": 1798784721.45,
+    "service_received": 1798784721.49,
+    "service_stored": 1798784733.49,
+    "agent_got_502_at": 1798784739.0,
+    "stored_before_502": true
+   },
+   {
+    "action": "r1-forced-direct-18",
+    "scenario": "forced",
+    "sent": 1798784752.67,
+    "service_received": 1798784752.71,
+    "service_stored": 1798784764.71,
+    "agent_got_502_at": 1798784762.2,
+    "stored_before_502": false
+   },
+   {
+    "action": "r1-forced-direct-19",
+    "scenario": "forced",
+    "sent": 1798784776.04,
+    "service_received": 1798784776.09,
+    "service_stored": 1798784788.09,
+    "agent_got_502_at": 1798784793.4,
+    "stored_before_502": true
+   }
+  ]
+ }
+}

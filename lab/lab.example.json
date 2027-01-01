@@ -1,0 +1,15 @@
+{
+ "run": "r2",
+ "sprites": {
+  "direct": "hm-agent",
+  "proxy": "lab-b"
+ },
+ "message_path": "/v1/gateway/custom_api/<connector-id>/messages",
+ "service_url": "https://<service-sprite>.sprites.app",
+ "github_path": "/v1/gateway/custom_api/<connector-id>/repos/<owner>/<sandbox>/issues",
+ "github_sprite": "hm-agent",
+ "github_suspend_at_s": {
+  "direct": 0.12,
+  "proxy": 1.5
+ }
+}
