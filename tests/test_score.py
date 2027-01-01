@@ -12,9 +12,10 @@ class Score(unittest.TestCase):
         self.assertEqual((c["trials"], c["broken_trials"], c["actions_asked"], c["actions_at_service"]), (4, 1, 3, 4))
         self.assertEqual((c["duplicates"], c["lost"], c["exactly_once"]), (2, 1, 1))
         self.assertEqual((c["agent_thinks_done_but_lost"], c["agent_thinks_failed_but_landed"]), (1, 1))
-    def test_false_502_needs_a_stored_first_request(self):
-        svc = [{"action": "a", "received": 10.1, "stored": 10.5}]
-        rows = S.false_502([t("direct", "a", {"status": 502}), t("direct", "b", {"status": 502})], svc, "r")
-        self.assertEqual([(r["action"], r["stored_before_502"]) for r in rows], [("a", True)])
+    def test_false_502_compares_the_service_clock_with_the_moment_of_the_502(self):
+        two = ({"status": 502}, {"status": 201})
+        rows = S.false_502([t("direct", "a", *two), t("direct", "late", *two), t("direct", "none", {"status": 502}), t("direct", "fine", {"status": 201})],
+                           {"a": [10.5, 13], "late": [12, 14]}, "r")
+        self.assertEqual([(r["action"], r["stored"], r["stored_before_502"]) for r in rows], [("a", 10.5, True), ("late", 12, False), ("none", None, False)])
 
 if __name__ == "__main__": unittest.main()
