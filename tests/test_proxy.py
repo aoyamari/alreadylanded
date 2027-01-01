@@ -23,12 +23,15 @@ class FakeGateway:
         class H(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
             def log_message(self, *a): pass
+            def leave(self):
+                with gw.lock: gw.open -= self.inside; self.inside = 0
             def out(self, status, body):
+                self.leave()                                # before the answer: the caller may start its next request at once
                 self.send_response(status); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
             def go(self):
                 path = self.path.split("?")[0]; raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
                 with gw.lock:
-                    gw.open += 1; gw.peak = max(gw.peak, gw.open); full = gw.open > 16
+                    self.inside = 1; gw.open += 1; gw.peak = max(gw.peak, gw.open); full = gw.open > 16
                 try:
                     if full: return self.out(502, FULL)
                     if self.command == "GET" and gw.resets and gw.posts:
@@ -58,7 +61,7 @@ class FakeGateway:
                     time.sleep(gw.work_s); box.append(row)
                     return self.out(502, SLEPT) if step == "landed" else self.out(201, json.dumps(row).encode())
                 finally:
-                    with gw.lock: gw.open -= 1
+                    self.leave()
             do_GET = do_POST = do_PUT = go
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), H); self.server.daemon_threads = True
         self.server.request_queue_size = 128
