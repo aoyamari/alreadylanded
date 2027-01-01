@@ -2,7 +2,7 @@
 
 **The gateway said 502. The issue was already there.**
 
-A small personal agent on a [Fly.io Sprite](https://fly.io/sprites/) that files your promises as GitHub issues, and a local proxy that makes sure each one is filed once. Built for Fly.io Hack-mas 2026.
+A small personal agent on a [Fly.io Sprite](https://fly.io/sprites/) that files your promises as GitHub issues, and a local proxy that checks whether an issue is already there before it sends one again. Built for Fly.io Hack-mas 2026.
 
 When a Sprite falls asleep while a connector request is open, the service still finishes the work, but the agent wakes up to `502 bridge_error: Socket not connected`. An agent that retries then does the same thing twice. We measured how often, and fixed it.
 
@@ -47,20 +47,22 @@ It reaches GitHub through a Sprites connector. No token is on the Sprite.
 
 ![The agent's page: four promises, one marked "Already there, not sent again", and the log of every connector call, including one 502 after an 11.2 second sleep](docs/page.png)
 
+Screenshot from commit `a720189`. The process column now shows only the program name, not its arguments.
+
 ## What the proxy does
 
 The agent calls `http://127.0.0.1:8502/v1/gateway/...` instead of `http://sprite.internal/v1/gateway/...`. The rest of the path is the same.
 
 | | |
 |---|---|
-| **Stays awake** | Takes a short `sprite-env keep-awake` lease before a request leaves, renews it while requests are open, and gives it back. It never shortens a lease someone else holds. |
+| **Stays awake** | Takes a short `sprite-env keep-awake` lease before a request leaves, renews it while requests are open, and gives it back. A longer lease held by someone else is left alone. |
 | **Sends once** | Gives each action a key made from the action itself, so the key survives a restore. The key travels inside the action, as a hidden marker in the issue body. Action and receipt land together or not at all. |
-| **Checks before it repeats** | Looks for the receipt before every send and after every unclear answer, and waits until the service has had time to finish. If it cannot read the record, it does not send. |
+| **Checks before it repeats** | Looks for the receipt before every send and after every unclear answer, and waits until the service has had time to finish. If it cannot read the record, it does not send. A marker alone is not proof: there must be exactly one issue with it, and its title and text must be the ones we send. Otherwise the answer is "unknown", and nothing is sent. |
 | **Tells two 502s apart** | "Stream limit exceeded" never left the Sprite, so it is safe to send again. "Socket not connected" may have landed, so it is checked first. |
 | **Keeps to 16 at once** | The 17th open request is refused by the gateway. The docs say 32. |
-| **Writes it down** | Process ID, command, endpoint, status and duration for every connector call, in `fly sprites logs`. We found no per-call history anywhere else: not in the dashboard, the CLI, the API or the Sprite's own logs. |
+| **Writes it down** | Process ID, program name, endpoint, status, duration and time asleep for every connector call, in `fly sprites logs`. Never command lines, headers or query strings. We found no per-call history anywhere else: not in the dashboard, the CLI, the API or the Sprite's own logs. |
 
-The record lives at the service, reached through the same connector. There is no database, and nothing to lose on the Sprite's disk.
+The record lives at the service, reached through the same connector. There is no database, and a restore of the Sprite's disk does not erase it.
 
 ## Why not just keep a ledger?
 
@@ -68,35 +70,62 @@ A ledger or a diary tells the agent what it meant to do. That is useful, and oth
 
 This proxy does the looking. It asks the service itself whether this exact action is there, and only then decides to send again or to stop. No approval step, and no model in the decision.
 
-## Run it
+## Quickstart
 
-You need a Sprites 2 organization, `flyctl` v0.5.34 or later, and a repository for the issues.
+You need a Sprites 2 organization, `flyctl` v0.5.34 or later on your PATH, and a GitHub repository for the issues. Python standard library only: nothing to install on the Sprite.
 
-1. Create a Sprite: `fly sprites create my-agent --skip-console`
-2. Add a connector for `https://api.github.com` in the Fly.io dashboard, with a fine-grained token that can only write issues in that one repository. Allow only your Sprite, and only `/repos/OWNER/REPO/*`.
-3. Open one issue in the repository to hold the send notes, and remember its number.
-4. Install the agent and the proxy:
+```bash
+git clone https://github.com/aoyamari/alreadylanded && cd alreadylanded
+python3 -m unittest discover -s tests          # optional: local, no Sprite, about a minute
+fly auth login
+fly sprites create my-agent --skip-console
+```
+
+1. In the Fly.io dashboard, add a Custom API connector for `https://api.github.com`. Use a fine-grained token for that one repository with "Issues: read and write" and nothing else. Allow only your Sprite, and only `/repos/OWNER/REPO/*`.
+2. Open one issue in the repository to hold the send notes, and remember its number.
+3. Install the proxy and the agent:
 
 ```bash
 ./install.sh my-agent OWNER/REPO CONNECTOR_ID LEDGER_ISSUE_NUMBER
 ```
 
-5. Open the address that `fly sprites url my-agent` prints, and tell it something.
+4. Open the address it prints and type `Pay the rent by Friday`. The page says "Working", then "Filed", and the repository has one new issue.
 
-Python standard library only. Nothing to install on the Sprite.
+The address is private by default: only signed-in admins of your organization can open it. Keep it that way, because the page has no login of its own. `fly sprites logs my-agent` shows the calls. To clean up, run `fly sprites destroy my-agent`, then delete the connector and the token.
 
-## Run the experiment
+## Check the saved evidence
 
-Copy `lab/lab.example.json` to `lab/lab.json`, fill in your Sprites and connector IDs, then:
+This needs no Sprite and no account. It recounts run `r2`, the one in the table, from the saved files:
 
 ```bash
-./lab/install.sh AGENT_SPRITE          # once for each Sprite
-./lab/all.sh r1                        # about an hour, most of it waiting for Sprites to sleep
-python3 lab/score.py r1                # prints the table and writes lab/results/results.json
-python3 -m unittest discover -s tests  # no Sprite needed
+python3 lab/score.py r2                  # prints the counts and rewrites lab/results/results.json
+git diff --exit-code lab/results         # prints nothing: the recount is identical
 ```
 
-Every trial, including failed ones, is in [`lab/results/trials.jsonl`](lab/results/trials.jsonl). The stored messages and issues are next to it.
+It shows that the table follows from the saved files. It cannot show what GitHub stored that day.
+
+All 276 trials of `r2` and the runs before it, including failed ones, are in [`lab/results/trials.jsonl`](lab/results/trials.jsonl). Four early pilot trials that timed out are next to it, and so are the stored messages and issues.
+
+## Run a new experiment
+
+This creates real issues, uses Sprite credit and takes about an hour. The steps describe how `r2` was set up. They have not been repeated from a clean clone.
+
+1. Create two Sprites for the agent, one per arm, and one for the slow service. Run `lab/slow_service.py` there as the `http` service, with a public address.
+2. Add two Custom API connectors: GitHub as in the quickstart, and the address of the slow service.
+3. Copy `lab/lab.example.json` to `lab/lab.json` and fill in your Sprites and connector IDs.
+4. On the Sprite in `github_sprite`, write `{"github_issue": {"settle_s": 15, "ledger_issue": N}}` to `~/alreadylanded.json`.
+5. Use a new run name and an empty results folder. Names that were used before would mix with the saved data.
+
+```bash
+mv lab/results lab/results-r2 && mkdir lab/results
+./lab/install.sh SPRITE                  # once for each of the two agent Sprites
+./lab/all.sh r3
+curl -s https://SLOW_SERVICE/messages > lab/results/service.json
+gh api --paginate "repos/OWNER/REPO/issues?state=all&per_page=100" --jq '.[] | {created_at, marker: ((.body // "") | contains("<!-- alreadylanded:")), number, title}' | jq -s . > lab/results/github_issues.json
+python3 lab/score.py r3
+```
+
+What each scenario does:
 
 - **Falls asleep by itself:** the service takes 20 seconds, the Sprite's idle timeout is 10 seconds. Keep-awake is what helps here.
 - **Suspended by force:** `suspend` is called during a 12-second request. This also ends the keep-awake lease, so the receipt check has to do the work. Half the trials wake the Sprite while the service is still busy.
@@ -110,14 +139,20 @@ The agent retries twice, one second apart, on any 5xx or broken connection.
 
 - One of the 20 GitHub trials without the proxy slept too late and stored a single issue. It is counted as it happened.
 - The suspends in the GitHub trials are timed on purpose. The numbers say what happens when a Sprite sleeps inside a request, not how often your Sprite will.
-- "Sends once" covers creating GitHub issues and a simple message API. Each other service needs a small adapter that can find its own receipt. Any other write is passed on, logged and never repeated by the proxy.
+- "Sends once" covers creating GitHub issues and a simple message API. Each other service needs a small adapter that can find its own receipt. Any other write is passed on and logged, and tried again only if it never left the Sprite. Run `r2` had no such writes, so that part is not measured.
+- In run `r2`, each of the 195 actions sent through the proxy was stored once. That is a result, not an exactly-once guarantee.
+- After an unclear answer, the proxy looks for the issue until 15 seconds after it was sent. If GitHub shows it later than that, the proxy can send it a second time. This did not happen in the measured runs.
+- It is safe with only one proxy per destination. The lock against sending the same action twice lives inside one proxy. Two proxies that send to the same repository can both send it.
+- A restore is covered against double sends when the same action is sent again. It is not a backup: a promise you told the agent after the checkpoint, and that was not sent before the restore, can be lost.
+- If someone edits a filed issue or copies its text with the marker, a later resend ends as "Not confirmed" and needs a person to look. This check is for GitHub issues. The simple message API is matched by its reference only.
 - If a promise cannot be filed after three tries, the page says "Not confirmed". It is tried again when the agent restarts or when you tell it again, not on a timer.
 - A process can skip the proxy and call the gateway directly. Connector access is granted to the whole Sprite.
-- Checking costs three extra GitHub calls, about one second for each issue.
+- Checking costs four extra GitHub calls for each issue in our test repository, between one and two seconds. It was three until that repository passed 100 issues: the receipt search reads 100 issues per call.
 - The receipt search reads the newest 1,000 issues. Past that it refuses to send.
 - The table was measured with a small test client that shares the agent's sending code. The agent itself was checked by hand on a Sprite: a normal send, a suspend during a send, and a restore, with one issue each time.
 - GitHub was tested through a Custom API connector with a fine-grained token, not through the OAuth connector.
 - Measured on 1 January 2027 on Sprites 2, in `iad`, on the Free plan.
+- The numbers here and in the video come from commit `a720189`. Later commits changed what is logged, how a receipt is matched, how promises get their ID and how the agent handles a cut-off answer. Those changes have local tests. The experiment was not run again.
 
 ## License
 
