@@ -45,7 +45,7 @@ def by_model(text, today, base, path, model):
 
 def action(p):
     """The id comes from the promise itself, so hearing it again, in this life or the next, is the same action."""
-    norm = re.sub(r"\W+", " ", p["what"].lower()).strip()
+    norm = " ".join(p["what"].lower().split())              # punctuation stays: C++ and C# are two promises
     return {"id": hashlib.sha256(f"{norm}|{p['due']}".encode()).hexdigest()[:16], "what": p["what"], "due": p["due"],
             "payload": {"title": p["what"] + (f" (due {p['due']})" if p["due"] else ""),
                         "body": f"You promised this. Due: **{p['due'] or 'no date given'}**."}}

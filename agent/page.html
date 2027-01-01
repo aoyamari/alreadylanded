@@ -22,7 +22,7 @@ const words={sent:"Filed",already_landed:"Already there, not sent again"}
 function tag(p){const t=p.tries.at(-1),o=t&&t.outcome;if(p.filed)return o&&o.startsWith("landed_despite")?["Filed. The gateway said "+o.slice(15)+", GitHub had it","landed"]:[words[o]||"Filed",o||"sent"];return t?["Not confirmed ("+(t.status||"no answer")+")","bad"]:["Working","wait"]}
 async function load(){let s;try{s=await(await fetch("state")).json()}catch{return}
 $("p").replaceChildren(...(s.promises.length?s.promises.map(p=>{const li=el("li"),d=el("div"),[w,c]=tag(p);d.append(el("b",p.what),el("small",p.due?"due "+p.due:"no date"));li.append(d,el("span",w,"tag "+c));return li}):[el("li","Nothing yet.")]))
-$("c").replaceChildren(...s.calls.filter(r=>r.ev=="call").map(r=>{const tr=el("tr"),bad=r.verdict!="answered";[new Date(r.at*1000).toLocaleTimeString(),(r.pid??"?")+" "+(r.cmd||"").split(" ").slice(0,3).join(" ").slice(0,42),r.role,r.method+" "+r.endpoint.replace(/^\/v1\/gateway\/([^/]+)\/[^/]+/,"$1"),r.status??"none",r.ms,r.slept_s?r.slept_s+" s":"",r.reason=="ok"?"ok":r.reason].forEach((v,i)=>tr.append(el("td",v,i==5?"n":i==7?(bad?"bad":"sent"):"")));return tr}))}
+$("c").replaceChildren(...s.calls.map(r=>{const tr=el("tr"),bad=r.verdict!="answered";[new Date(r.at*1000).toLocaleTimeString(),(r.pid??"?")+" "+(r.exe||""),r.role,r.method+" "+r.endpoint,r.status??"none",r.ms,r.slept_s?r.slept_s+" s":"",r.reason=="ok"?"ok":r.reason].forEach((v,i)=>tr.append(el("td",v,i==5?"n":i==7?(bad?"bad":"sent"):"")));return tr}))}
 $("f").onsubmit=async e=>{e.preventDefault();const text=$("t").value.trim();if(!text)return;$("t").value="";await fetch("tell",{method:"POST",body:JSON.stringify({text})});load()}
 load();setInterval(load,1500)
 </script></body></html>

@@ -2,7 +2,7 @@
 
 It answers 202 at once and then works with no connection open: exactly when a Sprite goes to sleep.
 """
-import datetime as dt, html, json, os, queue, subprocess, threading, urllib.request
+import datetime as dt, html, json, os, queue, re, subprocess, threading, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .outbox import deliver
@@ -55,10 +55,23 @@ def hear(text):
 def worker():
     path = None
     while True:
-        a = WORK.get()
-        path = path or issues_path()
-        ok = bool(path) and deliver(BASE, path, a, HOME)
-        print(json.dumps({"ev": "promise", "id": a["id"], "filed": ok}), flush=True)
+        a, ok, err = WORK.get(), False, None
+        try:
+            path = path or issues_path()
+            ok = bool(path) and deliver(BASE, path, a, HOME)
+        except Exception as e:                              # one bad promise must not stop the ones behind it
+            err = type(e).__name__
+        print(json.dumps({"ev": "promise", "id": a.get("id"), "filed": ok, "error": err}), flush=True)
+
+
+SHOWN = ("at", "pid", "exe", "role", "method", "endpoint", "status", "ms", "slept_s", "verdict", "reason")
+
+
+def shown(call):
+    """The only columns of a proxy log row that leave this process. The connector id is cut out of the route."""
+    row = {k: call.get(k) for k in SHOWN}
+    row["endpoint"] = re.sub(r"^/v1/gateway/([^/]+)/[^/]+", r"\1", row["endpoint"] or "")
+    return row
 
 
 def state():
@@ -70,7 +83,7 @@ def state():
         calls = []
     return {"repo": REPO, "promises": [{**{k: a[k] for k in ("id", "what", "due")}, "filed": a["id"] in done,
             "tries": [{k: t[k] for k in ("try", "status", "s", "outcome")} for t in tries if t["id"] == a["id"]]}
-            for a in rows("outbox.jsonl")][::-1], "calls": calls[::-1][:60]}
+            for a in rows("outbox.jsonl")][::-1], "calls": [shown(c) for c in calls[::-1] if c.get("ev") == "call"][:60]}
 
 
 class H(BaseHTTPRequestHandler):

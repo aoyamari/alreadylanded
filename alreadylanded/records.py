@@ -12,6 +12,10 @@ class Unreadable(Exception):
     """The record could not be read. Callers must not send: a guess here is a duplicate."""
 
 
+class Conflict(Exception):
+    """A receipt is there, but it does not prove this action: a copy, an edit, or the same id with other content."""
+
+
 class GitHubIssue:
     """POST /repos/O/R/issues. Receipt: HTML comment in the issue body. Intent: comment on a ledger issue."""
     path = re.compile(r"^(?P<base>/v1/gateway/[^/]+/[^/]+)/repos/(?P<repo>[^/]+/[^/]+)/issues$")
@@ -30,16 +34,29 @@ class GitHubIssue:
         payload["body"] = f"{payload.get('body') or ''}\n\n<!-- alreadylanded:{key} -->"
         return payload
 
-    def find(self, key):
-        tag = f"<!-- alreadylanded:{key} -->"
+    @staticmethod
+    def _says(issue):
+        """What an issue says, marker included. White space is left out of the comparison."""
+        return [" ".join(str(issue.get(k) or "").split()) for k in ("title", "body")]
+
+    def find(self, key, sent):
+        """The one issue that carries this key and says what we send. Every page is read, so that a copy cannot hide."""
+        tag, hits = f"<!-- alreadylanded:{key} -->", {}
         for page in range(1, self.max_pages + 1):
             rows = self._get(f"/issues?state=all&sort=created&direction=desc&per_page=100&page={page}", "receipt")
-            for r in rows:
-                if tag in (r.get("body") or ""):
-                    return r
-            if len(rows) < 100:
-                return None
-        raise Unreadable(f"no receipt in the newest {self.max_pages * 100} issues and there are more")
+            hits.update({r.get("number"): r for r in rows if tag in (r.get("body") or "") and "pull_request" not in r})
+            if len(rows) < 100:                                 # by number: a new issue can push a row onto the next page
+                break
+        else:
+            if not hits:
+                raise Unreadable(f"no receipt in the newest {self.max_pages * 100} issues and there are more")
+        if len(hits) > 1:
+            raise Conflict(f"{len(hits)} issues carry this receipt")
+        for r in hits.values():
+            if self._says(r) != self._says(sent):
+                raise Conflict("the issue with this receipt says something else")
+            return r
+        return None
 
     def intent(self, key, settle_s):
         n = self.opts.get("ledger_issue")
@@ -76,7 +93,7 @@ class Message:
         payload["ref"] = key
         return payload
 
-    def find(self, key):
+    def find(self, key, sent):
         rows = self._get(f"/messages?ref={quote(key)}", "receipt")
         return rows[0] if rows else None
 

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .keepawake import KeepAwake
 from .outcome import ANSWERED, NOT_SENT, UNKNOWN, classify, sleep_offset
-from .records import KINDS, Unreadable
+from .records import KINDS, Conflict, Unreadable
 from .whois import caller
 
 MAX_OPEN = 16            # measured: the 17th open request gets 502 "bridge stream limit exceeded"
@@ -30,6 +30,7 @@ class Proxy:
 
     # -- log -----------------------------------------------------------------------------------------------------
     def log(self, **row):
+        """One line per call. Never a command line, a header, a query string or the text of an error: any of them can hold a token."""
         row = {"at": round(time.time(), 3), **row}
         line = json.dumps(row, ensure_ascii=False)
         with self.loglock:
@@ -61,7 +62,7 @@ class Proxy:
                     else:
                         rbody = r.read()
                 except (OSError, http.client.HTTPException) as e:
-                    err = repr(e)
+                    err = type(e).__name__
                     status = None if not sink or not getattr(sink, "started", False) else status
                 finally:
                     conn.close()
@@ -71,10 +72,9 @@ class Proxy:
                 verdict, reason = NOT_SENT, "no_connection"
             if err and getattr(sink, "started", False):
                 verdict, reason = UNKNOWN, "stream_cut"                  # the client already has a 200: break its stream too
-            self.log(ev="call", role=role, pid=who.get("pid"), uid=who.get("uid"), cmd=who.get("cmd"), parent=who.get("parent"),
-                     method=method, endpoint=path.split("?")[0], status=status, verdict=verdict, reason=reason,
-                     ms=round((time.time() - t0) * 1000), queued_ms=round(queued * 1000), slept_s=round(slept, 1), key=key,
-                     request_id=rhead.get("x-sprites-request-id"), error=err)
+            self.log(ev="call", role=role, pid=who.get("pid"), exe=who.get("exe"), method=method, endpoint=path.split("?")[0],
+                     status=status, verdict=verdict, reason=reason, ms=round((time.time() - t0) * 1000),
+                     queued_ms=round(queued * 1000), slept_s=round(slept, 1), key=key, error=err)
             if verdict == NOT_SENT and tries < 40:
                 time.sleep(backoff)
                 backoff = min(backoff * 2, 4)
@@ -116,36 +116,35 @@ class Proxy:
             return status, rbody
 
         rec = cls(groups, call, opts)
+        marked = rec.mark(dict(payload), key)
 
         def wait_receipt(until):
             """Poll until the service shows the action, or until it has had its full time to finish."""
             while True:
-                found = rec.find(key)
+                found = rec.find(key, marked)
                 if found or time.time() >= until:
                     return found
                 time.sleep(min(self.poll_s, max(0.1, until - time.time())))
 
         def done(outcome, status, body, sends):
-            self.log(ev="action", key=key, action=action_id, outcome=outcome, status=status, sends=sends, pid=who.get("pid"),
-                     cmd=who.get("cmd"))
+            self.log(ev="action", key=key, outcome=outcome, status=status, sends=sends, pid=who.get("pid"), exe=who.get("exe"))
             return status, body, outcome, key
 
         with self.keylock(key):
             sends = 0
             try:
-                found = rec.find(key)
+                found = rec.find(key, marked)
                 if not found:
                     before = rec.intent(key, settle)
                     if before and time.time() < before + settle:        # sent moments ago, maybe by a life we lost
                         found = wait_receipt(before + settle)
                 if found:
                     return done("already_landed", 200, json.dumps(found).encode(), sends)
-                marked = json.dumps(rec.mark(dict(payload), key)).encode()
-                status = None
+                body, status = json.dumps(marked).encode(), None
                 while sends < self.attempts:
                     rec.note(key)
                     sends, t0 = sends + 1, time.time()
-                    status, _h, rbody, verdict, reason = self.trip("POST", path, marked, headers, who, "action", key)
+                    status, _h, rbody, verdict, reason = self.trip("POST", path, body, headers, who, "action", key)
                     if verdict == ANSWERED:
                         return done("sent" if status < 400 else "rejected", status, rbody, sends)
                     if verdict == UNKNOWN:
@@ -154,6 +153,8 @@ class Proxy:
                         if found:
                             return done(f"landed_despite_{status or 'no_answer'}", 200, json.dumps(found).encode(), sends)
                 return done("gave_up", 502, json.dumps({"error": "not confirmed", "last_status": status}).encode(), sends)
+            except Conflict as e:                                       # something is there, but it does not prove this action
+                return done("unknown", 503, json.dumps({"error": f"receipt conflict: {e}", "sent": bool(sends)}).encode(), sends)
             except Unreadable as e:
                 outcome = "unknown" if sends else "not_sent"
                 return done(outcome, 503, json.dumps({"error": f"record unreadable: {e}", "sent": bool(sends)}).encode(), sends)

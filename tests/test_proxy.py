@@ -1,9 +1,10 @@
-import http.client, json, os, sys, tempfile, threading, time, unittest
+import contextlib, http.client, io, json, os, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from alreadylanded import proxy as P
 from alreadylanded.keepawake import KeepAwake
 from alreadylanded.outcome import classify
+from alreadylanded.records import Conflict, GitHubIssue
 from alreadylanded.whois import caller
 
 SLEPT = b'{"error":"bridge_error: Socket not connected (os error 107)"}'
@@ -55,6 +56,8 @@ class FakeGateway:
                         rows = [r for r in box if r.get("ref") == q["ref"]] if "ref" in q else box[::-1][(int(q["page"]) - 1) * 100:int(q["page"]) * 100]
                         return self.out(gw.read_status, json.dumps(rows).encode())
                     gw.posts += 1; row = json.loads(raw); step = gw.script.pop(0) if gw.script else "ok"
+                    if box is gw.issues: row["number"] = len(box) + 1
+                    if step == "twice": box += [row, {**row, "number": row["number"] + 1}]; return self.out(502, SLEPT)
                     if step == "full": return self.out(502, FULL)
                     if step == "lost": return self.out(502, SLEPT)                       # never reached the service
                     if step == "late": threading.Timer(1.0, box.append, [row]).start(); return self.out(502, SLEPT)
@@ -150,11 +153,62 @@ class GitHub(Base):
         self.post(GH); self.gw.issues += [{"body": None}] * 150
         self.assertEqual(self.post(GH)[1], "already_landed")
 
+    # A marker proves nothing by itself: it has to sit in one real issue that says what we send.
+    SAID = {"title": "Study C++", "body": "b"}
+    def issue(self, number=7, **other):
+        key = P.Proxy.key_for(GH, {}, "a1"); return {"number": number, "title": "Study C++", "body": f"b\n\n<!-- alreadylanded:{key} -->", **other}
+    def check(self, outcome, posts, status=503):
+        self.assertEqual(self.post(GH, payload=self.SAID)[:2], (status, outcome)); self.assertEqual(self.gw.posts, posts)
+    def test_the_real_issue_is_accepted_whatever_github_does_to_white_space(self):
+        self.gw.issues = [self.issue(body=self.issue()["body"].replace("\n", "\r\n") + "\n")]; self.check("already_landed", 0, 200)
+    def test_marker_copied_into_another_issue_is_unknown(self):
+        self.gw.issues = [self.issue(title="Something else")]; self.check("unknown", 0)
+    def test_edited_issue_is_unknown_and_not_sent_again(self):
+        self.gw.issues = [self.issue(body=self.issue()["body"].replace("b", "changed", 1))]; self.check("unknown", 0)
+    def test_same_action_id_with_other_content_is_unknown(self):
+        self.post(GH, payload={"title": "Study C#", "body": "b"}); self.check("unknown", 1)
+    def test_two_issues_with_the_receipt_are_unknown_even_pages_apart(self):
+        self.gw.issues = [self.issue(7), *[{"body": None}] * 150, self.issue(200)]; self.check("unknown", 0)
+    def test_two_copies_seen_after_a_502_are_unknown_and_nothing_more_is_sent(self):
+        self.gw.script = ["twice"]; self.check("unknown", 1)
+    def test_pull_request_is_not_a_receipt(self):
+        self.gw.issues = [self.issue(pull_request={"url": "x"})]; self.check("sent", 1, 201)
+        self.gw.issues[0]["number"] = 900; self.check("already_landed", 1, 200)
+    def test_one_issue_pushed_onto_the_next_page_is_still_one(self):
+        fill, pages = [{"number": n, "body": None} for n in range(300, 399)], []
+        def call(method, path, body, role):
+            pages.append(path); return 200, json.dumps(fill + [self.issue()] if len(pages) == 1 else [self.issue()]).encode()
+        rec = GitHubIssue({"base": "/g", "repo": "me/box"}, call, {})
+        self.assertEqual(rec.find(P.Proxy.key_for(GH, {}, "a1"), self.issue())["number"], 7); self.assertEqual(len(pages), 2)
+        with self.assertRaises(Conflict): rec.find(P.Proxy.key_for(GH, {}, "a1"), self.issue(title="x"))
+
 
 class Rest(Base):
     def test_every_call_is_logged_with_its_process(self):
         self.post(); row = [r for r in self.p.recent if r.get("role") == "action"][0]
         self.assertEqual(row["pid"], os.getpid()); self.assertEqual((row["method"], row["endpoint"], row["status"]), ("POST", MSG, 201)); self.assertIsInstance(row["ms"], int)
+    def test_arguments_headers_and_queries_never_reach_a_log_or_the_page(self):
+        from agent import app
+        mark = "MARK-not-a-real-token"; log = tempfile.NamedTemporaryFile("r", delete=False); self.addCleanup(os.unlink, log.name); self.addCleanup(log.close)
+        code = ("import http.client as h, sys\nfor p in sys.argv[3:]:\n c = h.HTTPConnection('127.0.0.1', int(sys.argv[1])); "
+                "c.request('GET', p, headers={'Authorization': sys.argv[2]})\n try: c.getresponse().read()\n except h.IncompleteRead: pass")
+        self.p.log_path, out, old = log.name, io.StringIO(), app.BASE
+        with contextlib.redirect_stdout(out):               # the shell stays alive as the parent, with the same arguments
+            subprocess.run(["sh", "-c", '"$0" "$@"; true', sys.executable, "-c", code, str(self.port), f"Authorization: Bearer {mark}",
+                            f"{MSG}?ref={mark}", f"/v1/gateway/custom_api/c1/stream?cut={mark}"], check=True, timeout=30)
+            self.post(aid=mark); self.p.log(ev="call", pid=1, cmd=f"curl {mark}", parent=mark, endpoint=MSG)      # a row from an older proxy
+        app.BASE = f"http://127.0.0.1:{self.port}"
+        try: state = app.state()
+        finally: app.BASE = old
+        c = http.client.HTTPConnection("127.0.0.1", self.port); c.request("GET", "/_al/calls"); calls = json.loads(c.getresponse().read())[:-1]; c.close()
+        lines = [json.loads(l) for l in log.read().splitlines()][:-1]; printed = [json.loads(l) for l in out.getvalue().splitlines()][:-1]
+        self.assertEqual(lines, calls); self.assertEqual(lines, printed); self.assertGreater(len(lines), 5)
+        for where in (lines, calls, printed, state):
+            self.assertNotIn(mark, json.dumps(where)); self.assertNotIn("Authorization", json.dumps(where))
+        self.assertEqual(lines[0]["exe"], os.path.basename(os.path.realpath(sys.executable))); self.assertEqual(lines[1]["error"], "IncompleteRead")
+        self.assertEqual({k for r in lines for k in r} & {"cmd", "parent", "uid", "action", "request_id"}, set())
+        self.assertEqual({k for r in state["calls"] for k in r}, {"at", "pid", "exe", "role", "method", "endpoint", "status", "ms", "slept_s", "verdict", "reason"})
+        self.assertEqual(state["calls"][-1]["endpoint"], "custom_api/messages")
     def test_stream_passes_and_a_cut_stream_is_not_hidden(self):
         for q, ok in (("", True), ("?cut=1", False)):
             c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10); c.request("GET", "/v1/gateway/custom_api/c1/stream" + q); r = c.getresponse()

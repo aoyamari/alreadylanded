@@ -9,22 +9,21 @@ def _inode(port):
         for line in f:
             p = line.split()
             if p[1] == want:
-                return p[9], int(p[7])
-    return None, None
+                return p[9]
+    return None
 
 
-def _cmd(pid):
+def _exe(pid):
+    """Name of the program file, nothing else. Arguments can hold a token, and a process can rewrite its own argv[0]."""
     try:
-        with open(f"/proc/{pid}/cmdline", "rb") as f:
-            argv = f.read().decode("utf-8", "replace").split("\0")
-            return " ".join([os.path.basename(argv[0]), *argv[1:]]).strip()[:120]
+        return os.path.basename(os.readlink(f"/proc/{pid}/exe")).removesuffix(" (deleted)")
     except OSError:
         return None
 
 
 def caller(port):
     try:
-        inode, uid = _inode(port)
+        inode = _inode(port)
     except OSError:
         return {"pid": None}
     if not inode:
@@ -34,9 +33,7 @@ def caller(port):
         try:
             for fd in os.listdir(f"/proc/{pid}/fd"):
                 if os.readlink(f"/proc/{pid}/fd/{fd}") == target:
-                    with open(f"/proc/{pid}/stat") as f:
-                        ppid = int(f.read().rsplit(")", 1)[1].split()[1])
-                    return {"pid": int(pid), "uid": uid, "cmd": _cmd(pid), "ppid": ppid, "parent": _cmd(ppid)}
+                    return {"pid": int(pid), "exe": _exe(pid)}
         except OSError:
             continue                                        # gone, or another user's process
-    return {"pid": None, "uid": uid}
+    return {"pid": None}

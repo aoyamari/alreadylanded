@@ -2,18 +2,19 @@
 
 Both arms of the experiment run exactly this code. Only BASE differs: the gateway, or the local proxy.
 """
-import json, os, time, urllib.error, urllib.request
+import http.client, json, os, time, urllib.error, urllib.request
 
 
 def post(url, payload, action_id, timeout):
     req = urllib.request.Request(url, json.dumps(payload).encode(), {"Content-Type": "application/json", "X-Action-Id": action_id,
                                                                       "User-Agent": "promise-agent"}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, r.read(), dict(r.headers)
-    except urllib.error.HTTPError as e:
-        return e.code, e.read(), dict(e.headers)
-    except (OSError, TimeoutError) as e:
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.status, r.read(), dict(r.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(), dict(e.headers)
+    except (OSError, http.client.HTTPException) as e:       # no answer, or one cut off halfway: either way it proves nothing
         return None, repr(e).encode(), {}
 
 
