@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Promises: said once, filed once</title>
+<style>
+:root{--paper:#f6f4ee;--card:#fffdf8;--ink:#1d2433;--mute:#6b7182;--line:#dcd7c9;--ok:#1f7a4d;--sky:#2b5fb3;--red:#b3372b;--amber:#9a6a00}
+@media (prefers-color-scheme:dark){:root{--paper:#14171f;--card:#1b1f2a;--ink:#e9e6dc;--mute:#9aa0b0;--line:#2d3342;--ok:#5cc08d;--sky:#86aef0;--red:#ee8377;--amber:#e0b04a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 64px}h1{font-size:28px;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:16px;margin:32px 0 8px}
+p{margin:0;color:var(--mute)}form{display:flex;gap:8px;margin:20px 0 0}textarea{flex:1;min-height:56px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:inherit;font:inherit;resize:vertical}
+button{border:0;border-radius:6px;background:var(--ink);color:var(--paper);font:600 16px system-ui,sans-serif;padding:0 20px;cursor:pointer}button:focus-visible,textarea:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}li{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+li b{font-weight:600}li small{color:var(--mute);margin-left:8px}.tag{font-size:14px;font-weight:600;white-space:nowrap}.sent,.already_landed{color:var(--ok)}.landed{color:var(--sky)}.wait{color:var(--amber)}.bad{color:var(--red)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:500}td.n{padding-right:16px}
+code{font:13px ui-monospace,monospace}
+</style></head><body><main>
+<h1>Said once, filed once</h1><p>Tell me what you promised. Each promise becomes one issue in <code>{{repo}}</code>, even if I fall asleep halfway.</p>
+<form id="f"><textarea id="t" aria-label="What did you promise?" placeholder="Pay the rent by Friday; send Rina the slides tomorrow"></textarea><button>Tell</button></form>
+<h2>Promises</h2><ul id="p"></ul>
+<h2>Every connector call, and the process behind it</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Process</th><th>Why</th><th>Endpoint</th><th>Status</th><th>ms</th><th>Slept</th><th>Verdict</th></tr></thead><tbody id="c"></tbody></table></div>
+</main><script>
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
+const words={sent:"Filed",already_landed:"Already there, not sent again"}
+function tag(p){const t=p.tries.at(-1),o=t&&t.outcome;if(p.filed)return o&&o.startsWith("landed_despite")?["Filed. The gateway said "+o.slice(15)+", GitHub had it","landed"]:[words[o]||"Filed",o||"sent"];return t?["Not confirmed ("+(t.status||"no answer")+")","bad"]:["Working","wait"]}
+async function load(){let s;try{s=await(await fetch("state")).json()}catch{return}
+$("p").replaceChildren(...(s.promises.length?s.promises.map(p=>{const li=el("li"),d=el("div"),[w,c]=tag(p);d.append(el("b",p.what),el("small",p.due?"due "+p.due:"no date"));li.append(d,el("span",w,"tag "+c));return li}):[el("li","Nothing yet.")]))
+$("c").replaceChildren(...s.calls.filter(r=>r.ev=="call").map(r=>{const tr=el("tr"),bad=r.verdict!="answered";[new Date(r.at*1000).toLocaleTimeString(),(r.pid??"?")+" "+(r.cmd||"").split(" ").slice(0,3).join(" ").slice(0,42),r.role,r.method+" "+r.endpoint.replace(/^\/v1\/gateway\/([^/]+)\/[^/]+/,"$1"),r.status??"none",r.ms,r.slept_s?r.slept_s+" s":"",r.reason=="ok"?"ok":r.reason].forEach((v,i)=>tr.append(el("td",v,i==5?"n":i==7?(bad?"bad":"sent"):"")));return tr}))}
+$("f").onsubmit=async e=>{e.preventDefault();const text=$("t").value.trim();if(!text)return;$("t").value="";await fetch("tell",{method:"POST",body:JSON.stringify({text})});load()}
+load();setInterval(load,1500)
+</script></body></html>
