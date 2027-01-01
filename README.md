@@ -61,7 +61,7 @@ The agent calls `http://127.0.0.1:8502/v1/gateway/...` instead of `http://sprite
 |---|---|
 | **Stays awake** | Takes a short `sprite-env keep-awake` lease before a request leaves, renews it while requests are open, and gives it back. A longer lease held by someone else is left alone. |
 | **Sends once** | Gives each action a key made from the action itself, so the key survives a restore. The key travels inside the action, as a hidden marker in the issue body. Action and receipt land together or not at all. |
-| **Checks before it repeats** | Looks for the receipt before every send and after every unclear answer, and waits until the service has had time to finish. If it cannot read the record, it does not send. A marker alone is not proof: there must be exactly one issue with it, and its title and text must be the ones we send. Otherwise the answer is "unknown", and nothing is sent. |
+| **Checks before it repeats** | Looks for the receipt before every send and after every unclear answer, and waits until the service has had time to finish. Only a full search that starts after that time may lead to a second send. If it cannot read the record, it does not send. A marker alone is not proof: there must be exactly one issue with it, and its title and text must be the ones we send. Otherwise the answer is "unknown", and nothing is sent. |
 | **Tells two 502s apart** | "Stream limit exceeded" never left the Sprite, so it is safe to send again. "Socket not connected" may have landed, so it is checked first. |
 | **Keeps to 16 at once** | The 17th open request is refused by the gateway. The docs say 32. |
 | **Writes it down** | Process ID, program name, endpoint, status, duration and time asleep for every connector call, in `fly sprites logs`. Never command lines, headers or query strings. We found no per-call history anywhere else: not in the dashboard, the CLI, the API or the Sprite's own logs. |
@@ -80,7 +80,7 @@ You need a Sprites 2 organization, `flyctl` v0.5.34 or later on your PATH, and a
 
 ```bash
 git clone https://github.com/aoyamari/alreadylanded && cd alreadylanded
-python3 -m unittest discover -s tests          # optional: local, no Sprite, about a minute
+python3 -m unittest discover -s tests          # optional: local, no Sprite, about a minute and a half
 fly auth login
 fly sprites create my-agent --skip-console
 ```
@@ -145,18 +145,22 @@ The agent retries twice, one second apart, on any 5xx or broken connection.
 - The suspends in the GitHub trials are timed on purpose. The numbers say what happens when a Sprite sleeps inside a request, not how often your Sprite will.
 - "Sends once" covers creating GitHub issues and a simple message API. Each other service needs a small adapter that can find its own receipt. Any other write is passed on and logged, and tried again only if it never left the Sprite. Run `r2` had no such writes, so that part is not measured.
 - In run `r2`, each of the 195 actions sent through the proxy was stored once. That is a result, not an exactly-once guarantee.
-- After an unclear answer, the proxy looks for the issue until 15 seconds after it was sent. If GitHub shows it later than that, the proxy can send it a second time. This did not happen in the measured runs.
+- After an unclear answer, the proxy looks for the issue until 15 seconds after the request went out, and then once more. If GitHub shows it later than that, the proxy can send it a second time. This did not happen in the measured runs.
+- Right after a restore, the proxy relies on its send notes to know that a request may still be running. It reads at most 100 notes from the last 20 seconds or so, and a note is written before the request waits for a free place. At a very busy moment, a restore could still lead to a second send.
 - It is safe with only one proxy per destination. The lock against sending the same action twice lives inside one proxy. Two proxies that send to the same repository can both send it.
 - A restore is covered against double sends when the same action is sent again. It is not a backup: a promise you told the agent after the checkpoint, and that was not sent before the restore, can be lost.
+- Capitals, extra spaces, and a question mark, exclamation mark or quote at either end do not make a new promise. Other punctuation does: C++ and C# are two promises.
+- IDs from older versions are not migrated. A promise with punctuation inside it, such as "Call Jean-Luc", gets a new ID and is filed again if you tell it again. Start an old installation with a clean outbox, and do not repeat promises that are already filed.
+- A broken line in the agent's outbox is moved to `outbox.bad.jsonl` and logged with its line number. It is not repaired: that promise has to be told again.
 - If someone edits a filed issue or copies its text with the marker, a later resend ends as "Not confirmed" and needs a person to look. This check is for GitHub issues. The simple message API is matched by its reference only.
 - If a promise cannot be filed after three tries, the page says "Not confirmed". It is tried again when the agent restarts or when you tell it again, not on a timer.
 - A process can skip the proxy and call the gateway directly. Connector access is granted to the whole Sprite.
 - Checking costs four extra GitHub calls for each issue in our test repository, between one and two seconds. It was three until that repository passed 100 issues: the receipt search reads 100 issues per call.
-- The receipt search reads the newest 1,000 issues. Past that it refuses to send.
+- The receipt search reads the newest 1,000 entries, issues and pull requests together. In a repository with 1,000 or more, it cannot be sure, so it sends nothing and confirms nothing.
 - The table was measured with a small test client that shares the agent's sending code. The agent itself was checked by hand on a Sprite: a normal send, a suspend during a send, and a restore, with one issue each time.
 - GitHub was tested through a Custom API connector with a fine-grained token, not through the OAuth connector.
 - Measured on 1 January 2027 on Sprites 2, in `iad`, on the Free plan.
-- The numbers here and in the video come from commit `a720189`. Later commits changed what is logged, how a receipt is matched, how promises get their ID and how the agent handles a cut-off answer. Those changes have local tests. The experiment was not run again.
+- The numbers here and in the video come from commit `a720189`. Later commits changed what is logged, how a receipt is searched and matched, when the proxy may send again, how promises get their ID, and how the agent and the proxy handle cut-off answers, broken outbox lines and bad input. Those changes have local tests. The experiment was not run again.
 
 ## License
 
